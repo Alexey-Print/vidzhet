@@ -55,6 +55,18 @@ public class BirthdaysActivity extends Activity {
         head.addView(bell, bl);
         head.addView(add, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
         root.addView(head);
+        Button widgetSettings = new Button(this);
+        widgetSettings.setText("⚙ Настройки виджетов");
+        widgetSettings.setAllCaps(false);
+        widgetSettings.setTextSize(14);
+        widgetSettings.setTextColor(0xFFFFD4E9);
+        widgetSettings.setBackground(Ui.round(this, 0xFF47283E, 14));
+        Ui.fit(widgetSettings);
+        widgetSettings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)
+                .putExtra("birthdayWidgets", true)));
+        LinearLayout.LayoutParams wsp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 36));
+        wsp.topMargin = Ui.dp(this, 6);
+        root.addView(widgetSettings, wsp);
 
         ScrollView sv = new ScrollView(this);
         list = new LinearLayout(this);
