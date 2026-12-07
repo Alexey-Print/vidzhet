@@ -131,26 +131,21 @@ public class SettingsActivity extends Activity {
             root.addView(pin, pp);
         }
 
+        LinearLayout main = root;
         if (!dialMode) {
+            root = section(main, "Вид и размеры виджета");
             widgetModeRows();
+            root = section(main, "Оформление календаря");
             colorRow("Дата", "date", null);
             colorRow("День недели", "wday", null);
-            colorRow("Цифровые часы", "time", null);
             colorRow("Кружок «сегодня»", "today", null);
             colorRow("Выходные дни", "weekend", null);
-            Button dialBtn = new Button(this);
-            dialBtn.setText("Стрелочные часы  ›");
-            dialBtn.setAllCaps(false);
-            dialBtn.setTextColor(Color.WHITE);
-            dialBtn.setBackground(Ui.round(this, 0xFF2A2E35, 18));
-            Ui.fit(dialBtn);
-            dialBtn.setOnClickListener(v -> startActivity(new android.content.Intent(this, SettingsActivity.class).putExtra("dial", true)));
-            LinearLayout.LayoutParams dbp = new LinearLayout.LayoutParams(-1, dp(44));
-            dbp.topMargin = dp(10);
-            root.addView(dialBtn, dbp);
+            root = section(main, "Цифровые часы");
+            colorRow("Цвет цифровых часов", "time", null);
+            root = section(main, "Стрелочные часы");
         }
 
-        if (dialMode) {
+        {
         Switch sw = new Switch(this);
         sw.setChecked(ClockWidget.showSec(p));
         int[][] st = {{android.R.attr.state_checked}, {}};
@@ -187,8 +182,10 @@ public class SettingsActivity extends Activity {
         colorRow("Цвет цифр", "dialc", null);
         colorRow("Цвет часовой и минутной стрелок", "handc", null);
         }
+        root = main;
 
         if (!dialMode) {
+        root = section(main, "Фон и прозрачность");
         // фон: подпись и ползунок в одну строку
         LinearLayout fon = new LinearLayout(this);
         fon.setOrientation(LinearLayout.HORIZONTAL);
@@ -211,11 +208,12 @@ public class SettingsActivity extends Activity {
         LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2);
         fp.topMargin = dp(6);
         root.addView(fon, fp);
+        root = main;
 
         TextView hint = new TextView(this);
         String ver = "";
         try { ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) {}
-        hint.setText("Цифры — настройки, календарь — большой календарь, стрелки — будильник.");
+        hint.setText("Цифровое время — настройки, календарь — большой календарь, стрелки — будильник.");
         hint.setTextColor(0xFF9A9A9A);
         hint.setTextSize(11);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
@@ -232,6 +230,33 @@ public class SettingsActivity extends Activity {
         sv.setBackgroundColor(0xFF111317);
         sv.addView(root);
         setContentView(sv);
+    }
+
+    // Секции закрыты по умолчанию, скрытие не меняет ни одной настройки.
+    LinearLayout section(LinearLayout parent, String title) {
+        Button header = new Button(this);
+        header.setAllCaps(false);
+        header.setTextSize(15);
+        header.setTextColor(Color.WHITE);
+        header.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
+        header.setPadding(dp(14), 0, dp(12), 0);
+        header.setBackground(Ui.round(this, 0xFF2A2E35, 18));
+        header.setText(title + "  ▾");
+        Ui.fit(header);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, dp(44));
+        hp.topMargin = dp(8);
+        parent.addView(header, hp);
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setVisibility(View.GONE);
+        body.setPadding(0, dp(4), 0, dp(4));
+        parent.addView(body, new LinearLayout.LayoutParams(-1, -2));
+        header.setOnClickListener(v -> {
+            boolean open = body.getVisibility() != View.VISIBLE;
+            body.setVisibility(open ? View.VISIBLE : View.GONE);
+            header.setText(title + (open ? "  ▴" : "  ▾"));
+        });
+        return body;
     }
 
     void widgetModeRows() {
