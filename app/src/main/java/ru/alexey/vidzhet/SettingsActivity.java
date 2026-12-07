@@ -194,6 +194,20 @@ public class SettingsActivity extends Activity {
         root.addView(nrow, np);
         colorRow("Цвет цифр", "dialc", null);
         colorRow("Цвет часовой и минутной стрелок", "handc", null);
+        Button alarm = new Button(this);
+        alarm.setText("Открыть будильник");
+        alarm.setAllCaps(false);
+        alarm.setTextColor(Color.WHITE);
+        alarm.setBackground(Ui.round(this, 0xFF2A2E35, 18));
+        Ui.fit(alarm);
+        alarm.setOnClickListener(v -> {
+            try {
+                startActivity(new android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS));
+            } catch (android.content.ActivityNotFoundException e) {
+                Toast.makeText(this, "Будильник недоступен", Toast.LENGTH_SHORT).show();
+            }
+        });
+        root.addView(alarm, new LinearLayout.LayoutParams(-1, dp(44)));
         }
         root = main;
 
@@ -226,7 +240,7 @@ public class SettingsActivity extends Activity {
         TextView hint = new TextView(this);
         String ver = "";
         try { ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) {}
-        hint.setText("Цифровое время — настройки, календарь — большой календарь, стрелки — будильник, тортик — дни рождения.");
+        hint.setText("Цифровое время — настройки, календарь — большой календарь, тортик — дни рождения. В режиме «Только часы» стрелки тоже открывают настройки. В общем виджете стрелки открывают будильник.");
         hint.setTextColor(0xFF9A9A9A);
         hint.setTextSize(11);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
