@@ -524,8 +524,9 @@ public class SettingsActivity extends Activity {
         }
         root.addView(modes);
         modes.check(ids[ClockWidget.mode(p)]);
-        LinearLayout calendar = sizeRow("Размер календаря", "calendarSize");
-        LinearLayout clock = sizeRow("Размер часов", "clockSize");
+        boolean legacy = android.os.Build.VERSION.SDK_INT < 31;
+        LinearLayout calendar = sizeRow(legacy ? "Размер текста календаря" : "Размер календаря", "calendarSize");
+        LinearLayout clock = sizeRow(legacy ? "Размер текста часов" : "Размер часов", "clockSize");
         calendar.setVisibility(ClockWidget.mode(p) == 2 ? View.GONE : View.VISIBLE);
         clock.setVisibility(ClockWidget.mode(p) == 1 ? View.GONE : View.VISIBLE);
         modes.setOnCheckedChangeListener((g, checked) -> {
@@ -547,7 +548,7 @@ public class SettingsActivity extends Activity {
             refresh();
         });
         root.addView(reset, new LinearLayout.LayoutParams(-1, dp(40)));
-        TextView note = label("100% — исходный размер. Если мало места, увеличьте область виджета.");
+        TextView note = label(legacy ? "Android 8–11: ползунки меняют текст; размеры области — на рабочем столе." : "100% — исходный размер. Если мало места, увеличьте область виджета.");
         note.setTextSize(11); note.setTextColor(0xFF9A9A9A);
         root.addView(note);
     }
