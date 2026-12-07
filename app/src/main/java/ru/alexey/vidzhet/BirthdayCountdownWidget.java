@@ -166,7 +166,8 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
         float width = Math.max(100f, options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 200));
         float fontScale = Math.max(1f, c.getResources().getConfiguration().fontScale);
         float artWidth = Math.min(44f * scale, width * 0.26f);
-        v.setViewLayoutWidth(R.id.birthday_art, artWidth, TypedValue.COMPLEX_UNIT_DIP);
+        if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutWidth(R.id.birthday_art, artWidth, TypedValue.COMPLEX_UNIT_DIP);
+        else artWidth = 44f;
         v.setTextViewTextSize(R.id.birthday_name, TypedValue.COMPLEX_UNIT_SP, 16f * scale);
         v.setTextViewTextSize(R.id.birthday_date, TypedValue.COMPLEX_UNIT_SP, 12f * scale);
         v.setTextViewTextSize(R.id.birthday_status, TypedValue.COMPLEX_UNIT_SP, 14f * scale);
