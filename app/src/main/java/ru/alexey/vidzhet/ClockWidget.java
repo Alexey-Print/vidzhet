@@ -178,7 +178,7 @@ public class ClockWidget extends AppWidgetProvider {
         int todayDay = cal.get(Calendar.DAY_OF_MONTH);
         int curY = cal.get(Calendar.YEAR), curM = cal.get(Calendar.MONTH) + 1;
         java.util.List<Birthdays.B> allB = Birthdays.load(c);
-        BirthdayCountdownWidget.bindInline(c, v, p, allB, height);
+        BirthdayCountdownWidget.bindInline(c, v, p, allB, height, width);
         java.util.List<Birthdays.B> todayB = Birthdays.on(allB, curY, curM, todayDay);
         boolean cake = showCake(p);
         int widgetMode = mode(p);
