@@ -30,9 +30,14 @@
             android:layout_weight="1" android:layout_marginStart="8dp" android:visibility="gone"
             android:textColor="#FFFF6FA8" android:maxLines="1" android:gravity="bottom|start"
             android:includeFontPadding="false" android:paddingBottom="1dp"
-            android:drawableStart="@drawable/ic_cake" android:drawablePadding="3dp"
+            android:drawablePadding="3dp"
             android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp"
             android:autoSizeMaxTextSize="16sp" android:autoSizeStepGranularity="1sp"/>
+        <ImageView android:id="@+id/cake_calendar" android:layout_width="20dp"
+            android:layout_height="24dp" android:layout_marginStart="2dp"
+            android:layout_marginBottom="1dp" android:scaleType="fitCenter"
+            android:src="@drawable/ic_cake_notify" android:contentDescription="Дни рождения"
+            android:visibility="gone"/>
       </LinearLayout>
       <LinearLayout android:id="@+id/cal" android:layout_width="match_parent" android:layout_height="0dp"
           android:layout_weight="1" android:layout_marginTop="4dp" android:orientation="vertical">
@@ -47,10 +52,17 @@
     </LinearLayout>
     <LinearLayout android:id="@+id/right" android:layout_width="100dp" android:layout_height="match_parent"
         android:orientation="vertical" android:gravity="center_horizontal">
-      <TextClock android:id="@+id/time" android:layout_width="wrap_content" android:layout_height="wrap_content"
-          android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textSize="24sp"
-          android:textStyle="bold" android:textColor="#FF66D17A" android:includeFontPadding="false"
-          android:paddingStart="6dp" android:paddingEnd="6dp" android:paddingBottom="2dp"/>
+      <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+          android:orientation="horizontal" android:gravity="center_vertical">
+        <TextClock android:id="@+id/time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textSize="24sp"
+            android:textStyle="bold" android:textColor="#FF66D17A" android:includeFontPadding="false"
+            android:paddingStart="6dp" android:paddingEnd="6dp" android:paddingBottom="2dp"/>
+        <ImageView android:id="@+id/cake_clock" android:layout_width="22dp"
+            android:layout_height="24dp" android:scaleType="fitCenter"
+            android:src="@drawable/ic_cake_notify" android:contentDescription="Дни рождения"
+            android:visibility="gone"/>
+      </LinearLayout>
       <FrameLayout android:id="@+id/dial_box" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
         <AnalogClock android:id="@+id/analog" android:layout_width="match_parent" android:layout_height="match_parent"
             android:dial="@drawable/dial" android:hand_hour="@drawable/hand_hour"
