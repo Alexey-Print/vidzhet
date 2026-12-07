@@ -399,11 +399,19 @@ public class SettingsActivity extends Activity {
         return b;
     }
 
+    // Match the existing cake and second-hand switches in both states.
+    void tintBirthdaySwitch(Switch sw) {
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new android.content.res.ColorStateList(states, new int[]{0xFF66D17A, 0xFFBDBDBD}));
+        sw.setTrackTintList(new android.content.res.ColorStateList(states, new int[]{0xFF2E6B3A, 0xFF555555}));
+    }
+
     void addInlineSwitch(LinearLayout parent) {
         Switch sw = new Switch(this);
         sw.setText("Отсчёт под стрелочными часами");
         sw.setTextSize(14); sw.setTextColor(Color.WHITE);
         sw.setChecked(BirthdayCountdownWidget.inline(p));
+        tintBirthdaySwitch(sw);
         inlineSwitch = sw;
         sw.setOnCheckedChangeListener((v, checked) -> {
             p.edit().putBoolean("inlineBirthday", checked).apply();
@@ -428,6 +436,7 @@ public class SettingsActivity extends Activity {
         seconds.setText("Показывать секунды");
         seconds.setTextColor(Color.WHITE); seconds.setTextSize(14);
         seconds.setChecked(BirthdayCountdownWidget.seconds(p));
+        tintBirthdaySwitch(seconds);
         seconds.setOnCheckedChangeListener((v, checked) -> {
             p.edit().putBoolean("birthdaySeconds", checked).apply();
             refresh();
