@@ -337,8 +337,8 @@ public class ClockWidget extends AppWidgetProvider {
         for (int id : HDR) v.setTextViewTextSize(id, sp, 11 * textC);
         for (int id : CELLS) v.setTextViewTextSize(id, sp, 11 * textC);
         v.setTextViewTextSize(R.id.time, sp, 24 * textT);
-        if (mode != 2) fitCalendarHeader(c, v, cw, textC, showCake(p));
-        if (mode == 2 && showCake(p)) fitCakeClock(c, v, tw, textT);
+        if (mode != 2) fitCalendarHeader(c, v, android.os.Build.VERSION.SDK_INT >= 31 ? cw : (mode == 1 ? w : baseC), textC, showCake(p));
+        if (mode == 2 && showCake(p)) fitCakeClock(c, v, android.os.Build.VERSION.SDK_INT >= 31 ? tw : w, textT);
         return mode == 1 || ts == 1f ? 0 : Math.max(8, Math.round(baseDial * textT));
     }
 
@@ -355,7 +355,7 @@ public class ClockWidget extends AppWidgetProvider {
     static void fitCalendarHeader(Context c, RemoteViews v, float panelWidth, float scale, boolean cake) {
         final int dp = android.util.TypedValue.COMPLEX_UNIT_DIP, sp = android.util.TypedValue.COMPLEX_UNIT_SP;
         float iconSide = Math.min(28f, Math.max(18f, 28f * scale));
-        iconSide = Math.min(iconSide, panelWidth * 0.26f);
+        iconSide = android.os.Build.VERSION.SDK_INT >= 31 ? Math.min(iconSide, panelWidth * 0.26f) : 28f;
         if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutWidth(R.id.cake_calendar, iconSide, dp);
         if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutHeight(R.id.cake_calendar, iconSide, dp);
         java.util.Date now = new java.util.Date();
@@ -378,7 +378,7 @@ public class ClockWidget extends AppWidgetProvider {
     static void fitCakeClock(Context c, RemoteViews v, float panelWidth, float scale) {
         final int dp = android.util.TypedValue.COMPLEX_UNIT_DIP, sp = android.util.TypedValue.COMPLEX_UNIT_SP;
         float iconSide = Math.min(28f, Math.max(18f, 28f * scale));
-        iconSide = Math.min(iconSide, panelWidth * 0.40f);
+        iconSide = android.os.Build.VERSION.SDK_INT >= 31 ? Math.min(iconSide, panelWidth * 0.40f) : 28f;
         if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutWidth(R.id.cake_clock, iconSide, dp);
         if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutHeight(R.id.cake_clock, iconSide, dp);
         float density = c.getResources().getDisplayMetrics().density;
