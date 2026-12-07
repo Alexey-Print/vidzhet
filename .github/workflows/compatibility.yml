@@ -45,6 +45,8 @@ jobs:
           name: smoke-apks
           path: |
             app/build/outputs/apk/debug/app-debug.apk
+            Chasy-Kalendar-1.43-test.apk
+            previous.apk
             app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
       - name: Android lint
         run: GITHUB_RUN_NUMBER=43 gradle lintRelease --no-daemon
@@ -79,7 +81,7 @@ jobs:
           script: |
             adb install "$(find test-apks -name app-debug.apk)"
             adb install "$(find test-apks -name app-debug-androidTest.apk)"
-            adb shell am instrument -w ru.alexey.vidzhet.test/ru.alexey.vidzhet.CompatSmoke | tee smoke.txt
+            adb shell am instrument -w -r ru.alexey.vidzhet.test/ru.alexey.vidzhet.CompatSmoke | tee smoke.txt
             grep -q 'PASS: widget modes' smoke.txt
             grep -q 'INSTRUMENTATION_CODE: -1' smoke.txt
             if [ ${{ matrix.api }} -ge 33 ]; then adb shell pm grant ru.alexey.vidzhet android.permission.POST_NOTIFICATIONS; fi
@@ -87,6 +89,16 @@ jobs:
             sleep 3
             adb exec-out screencap -p > settings.png
             adb logcat -d -s AndroidRuntime:E SettingsActivity:E > errors.txt
+            adb uninstall ru.alexey.vidzhet.test
+            adb uninstall ru.alexey.vidzhet
+            if [ ${{ matrix.api }} -ge 31 ]; then adb install "$(find test-apks -name previous.apk)"; adb install -r "$(find test-apks -name Chasy-Kalendar-1.43-test.apk)"; else adb install "$(find test-apks -name Chasy-Kalendar-1.43-test.apk)"; fi
+            adb shell dumpsys package ru.alexey.vidzhet > installed.txt
+            grep -q 'versionCode=43' installed.txt
+            if [ ${{ matrix.api }} -ge 33 ]; then adb shell pm grant ru.alexey.vidzhet android.permission.POST_NOTIFICATIONS; fi
+            adb shell am start -W -n ru.alexey.vidzhet/.SettingsActivity
+            sleep 3
+            adb exec-out screencap -p > release-settings.png
+            adb logcat -d -s AndroidRuntime:E SettingsActivity:E > release-errors.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -95,3 +107,6 @@ jobs:
             smoke.txt
             settings.png
             errors.txt
+            installed.txt
+            release-settings.png
+            release-errors.txt
