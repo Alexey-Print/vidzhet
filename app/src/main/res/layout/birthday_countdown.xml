@@ -2,11 +2,11 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/birthday_countdown_root" android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/birthday_countdown_bg"
-    android:padding="7dp">
-    <ImageView android:layout_width="54dp" android:layout_height="match_parent"
+    android:paddingStart="6dp" android:paddingEnd="6dp" android:paddingTop="3dp" android:paddingBottom="3dp">
+    <ImageView android:layout_width="44dp" android:layout_height="match_parent"
         android:src="@drawable/birthday_choice" android:scaleType="fitCenter" android:contentDescription="Дни рождения"/>
     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-        android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="7dp">
+        android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="5dp">
         <TextView android:id="@+id/birthday_name" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="Ближайший день рождения" android:textColor="#FFFFFFFF" android:textStyle="bold"
             android:textSize="16sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
@@ -16,11 +16,12 @@
         <LinearLayout android:id="@+id/birthday_time_row" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical">
             <TextView android:id="@+id/birthday_days" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="0 д." android:textColor="#FFFFD56D" android:textSize="17sp" android:textStyle="bold"
+                android:text="0 д." android:textColor="#FFFFD56D" android:textSize="14sp" android:textStyle="bold"
                 android:includeFontPadding="false" android:maxLines="1"/>
             <Chronometer android:id="@+id/birthday_timer" android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:paddingStart="4dp" android:countDown="true"
-                android:textColor="#FFFFD56D" android:textSize="17sp" android:textStyle="bold"
+                android:layout_height="24dp" android:paddingStart="3dp" android:countDown="true"
+                android:textColor="#FFFFD56D" android:textSize="16sp" android:textStyle="bold"
+                android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="16sp" android:autoSizeStepGranularity="1sp"
                 android:fontFamily="monospace" android:includeFontPadding="false" android:maxLines="1"/>
         </LinearLayout>
         <TextView android:id="@+id/birthday_status" android:layout_width="match_parent" android:layout_height="wrap_content"
