@@ -137,6 +137,14 @@ public class Reminders extends BroadcastReceiver {
         p.setColor(accent);
         cv.drawCircle(S / 2f, S / 2f, S / 2f, p);
         Bitmap ph = Birthdays.photo(c, b.id);
+        // Full-colour cake for reminders without a photo; retain photo when present.
+        android.graphics.drawable.Drawable cake = c.getDrawable(R.drawable.ic_cake_color);
+        if (ph == null && cake != null) {
+            out.eraseColor(android.graphics.Color.TRANSPARENT);
+            cake.setBounds(0, 0, S, S);
+            cake.draw(cv);
+            return Icon.createWithBitmap(out);
+        }
         float r = S / 2f - 10;
         if (ph != null) {
             Bitmap sc = Bitmap.createScaledBitmap(ph, (int) (2 * r), (int) (2 * r), true);
@@ -152,6 +160,12 @@ public class Reminders extends BroadcastReceiver {
             p.setTextAlign(Paint.Align.CENTER);
             p.setFakeBoldText(true);
             cv.drawText(Birthdays.initials(b), S / 2f, S / 2f - (p.ascent() + p.descent()) / 2, p);
+        }
+        // A colour cake badge on the existing photo, not a replacement for it.
+        if (cake != null) {
+            int side = 94;
+            cake.setBounds(S - side, S - side, S, S);
+            cake.draw(new Canvas(out));
         }
         return Icon.createWithBitmap(out);
     }
