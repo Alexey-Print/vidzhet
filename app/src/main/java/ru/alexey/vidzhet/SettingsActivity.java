@@ -49,6 +49,9 @@ public class SettingsActivity extends Activity {
 
         preview = new FrameLayout(this);
         root.addView(preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)));
+        preview.addOnLayoutChangeListener((v, l, t, right, bottom, oldL, oldT, oldR, oldB) -> {
+            if (right - l != oldR - oldL && right > l) refreshPreview();
+        });
         refresh();
 
         updBtn = new Button(this);
@@ -133,7 +136,16 @@ public class SettingsActivity extends Activity {
 
         LinearLayout main = root;
         if (!dialMode) {
-            root = section(main, "Вид и размеры виджета");
+            TextView heading = new TextView(this);
+            heading.setText("Настройки виджета");
+            heading.setTextColor(0xFF66D17A);
+            heading.setTextSize(20);
+            heading.setTypeface(null, android.graphics.Typeface.BOLD);
+            LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(-1, -2);
+            headingParams.topMargin = dp(14);
+            headingParams.bottomMargin = dp(2);
+            main.addView(heading, headingParams);
+            root = section(main, "Общий вид и размеры");
             widgetModeRows();
             Switch cake = new Switch(this);
             cake.setText("Показывать тортик (дни рождения)");
@@ -263,15 +275,16 @@ public class SettingsActivity extends Activity {
     LinearLayout section(LinearLayout parent, String title) {
         Button header = new Button(this);
         header.setAllCaps(false);
-        header.setTextSize(15);
-        header.setTextColor(Color.WHITE);
+        boolean primary = "Общий вид и размеры".equals(title);
+        header.setTextSize(primary ? 16 : 13);
+        header.setTextColor(primary ? 0xFF94E5A0 : 0xFFE0E3E7);
         header.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
         header.setPadding(dp(14), 0, dp(12), 0);
-        header.setBackground(Ui.round(this, 0xFF2A2E35, 18));
+        header.setBackground(Ui.round(this, primary ? 0xFF244533 : 0xFF272B31, 14));
         header.setText(title + "  ▾");
         Ui.fit(header);
-        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, dp(44));
-        hp.topMargin = dp(8);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, dp(primary ? 44 : 36));
+        hp.topMargin = dp(primary ? 6 : 5);
         parent.addView(header, hp);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -282,6 +295,8 @@ public class SettingsActivity extends Activity {
             boolean open = body.getVisibility() != View.VISIBLE;
             body.setVisibility(open ? View.VISIBLE : View.GONE);
             header.setText(title + (open ? "  ▴" : "  ▾"));
+            header.setTextColor(open || primary ? 0xFF94E5A0 : 0xFFE0E3E7);
+            header.setBackground(Ui.round(this, open || primary ? 0xFF244533 : 0xFF272B31, 14));
         });
         return body;
     }
