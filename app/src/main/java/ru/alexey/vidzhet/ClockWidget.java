@@ -104,7 +104,6 @@ public class ClockWidget extends AppWidgetProvider {
 
     static RemoteViews buildForOptions(Context c, android.os.Bundle opts) {
         SharedPreferences p = c.getSharedPreferences(P, Context.MODE_PRIVATE);
-        if (original(p) && !showCake(p)) return build(c);
         java.util.ArrayList<android.util.SizeF> sizes = opts.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
         if (sizes != null && !sizes.isEmpty() && sizes.size() <= 4) {
             java.util.Map<android.util.SizeF, RemoteViews> variants = new java.util.LinkedHashMap<>();
@@ -131,7 +130,7 @@ public class ClockWidget extends AppWidgetProvider {
         boolean sized = !original(p);
         RemoteViews v = new RemoteViews(c.getPackageName(), sized ? R.layout.widget_sized : R.layout.widget);
         int dialDp = sized ? applySize(c, v, p, width, height) : 0;
-        if (!sized && showCake(p)) fitCakeCalendar(c, v, Math.max(40, width - 22) * 1.6f / 2.6f, 1f);
+        if (!sized) fitCalendarHeader(c, v, Math.max(40, width - 22) * 1.6f / 2.6f, 1f, showCake(p));
 
         v.setInt(R.id.bg, "setImageAlpha", Math.round(alpha(p) * 255 / 100f));
         v.setTextColor(R.id.time, Pal.COLORS[time(p)]);
@@ -180,13 +179,21 @@ public class ClockWidget extends AppWidgetProvider {
         java.util.List<Birthdays.B> todayB = Birthdays.on(allB, curY, curM, todayDay);
         boolean cake = showCake(p);
         int widgetMode = mode(p);
+        // Compare actual calendar days, including month/year boundaries and leap days.
+        Calendar tomorrow = (Calendar) cal.clone();
+        tomorrow.add(Calendar.DAY_OF_MONTH, 1);
+        java.util.List<Birthdays.B> tomorrowB = Birthdays.on(allB, tomorrow.get(Calendar.YEAR),
+                tomorrow.get(Calendar.MONTH) + 1, tomorrow.get(Calendar.DAY_OF_MONTH));
         boolean cakeToday = !todayB.isEmpty();
-        int cakeRes = cakeToday ? R.drawable.ic_cake_notify : R.drawable.ic_cake_gray;
+        boolean cakeTomorrow = !tomorrowB.isEmpty();
+        int cakeRes = cakeToday || cakeTomorrow ? R.drawable.ic_cake_widget : R.drawable.ic_cake_widget_idle;
+        String cakeDescription = "Дни рождения: " + (cakeToday ? "сегодня " + todayB.size() : "сегодня нет")
+                + (cakeTomorrow ? ", завтра " + tomorrowB.size() : ", завтра нет");
         v.setViewVisibility(R.id.cake_calendar, cake && widgetMode != 2 ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.cake_clock, cake && widgetMode == 2 ? View.VISIBLE : View.GONE);
         for (int id : new int[]{R.id.cake_calendar, R.id.cake_clock}) {
             v.setImageViewResource(id, cakeRes);
-            v.setContentDescription(id, cakeToday ? "Дни рождения: сегодня " + todayB.size() : "Дни рождения: сегодня нет");
+            v.setContentDescription(id, cakeDescription);
         }
         v.setTextViewCompoundDrawables(R.id.bday, cake ? 0 : R.drawable.ic_cake, 0, 0, 0);
         boolean upd = Updater.hasUpdate(c);
@@ -318,48 +325,56 @@ public class ClockWidget extends AppWidgetProvider {
         for (int id : HDR) v.setTextViewTextSize(id, sp, 11 * textC);
         for (int id : CELLS) v.setTextViewTextSize(id, sp, 11 * textC);
         v.setTextViewTextSize(R.id.time, sp, 24 * textT);
-        if (showCake(p)) {
-            if (mode != 2) fitCakeCalendar(c, v, cw, textC);
-            if (mode == 2) fitCakeClock(c, v, tw, textT);
-        }
+        if (mode != 2) fitCalendarHeader(c, v, cw, textC, showCake(p));
+        if (mode == 2 && showCake(p)) fitCakeClock(c, v, tw, textT);
         return mode == 1 || ts == 1f ? 0 : Math.max(8, Math.round(baseDial * textT));
     }
 
-    // Reserve room only in the header; the calendar grid and analog dial stay unchanged.
-    static float fitText(Context c, String text, float desiredSp, float availableDp, boolean bold) {
-        android.graphics.Paint paint = new android.graphics.Paint();
-        paint.setTypeface(bold ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
-        float density = c.getResources().getDisplayMetrics().density;
+    // Reserve real widths for BOTH date and weekday, not only the date.
+    // The margin also accounts for the phone's accessibility bold-text setting.
+    static float textWidthDp(Context c, String text, float spSize) {
+        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         paint.setTextSize(android.util.TypedValue.applyDimension(
-                android.util.TypedValue.COMPLEX_UNIT_SP, desiredSp, c.getResources().getDisplayMetrics()));
-        float measured = paint.measureText(text);
-        return Math.max(6f, Math.min(desiredSp, desiredSp * Math.max(1f, availableDp * density) / Math.max(1f, measured)));
+                android.util.TypedValue.COMPLEX_UNIT_SP, spSize, c.getResources().getDisplayMetrics()));
+        return paint.measureText(text) / c.getResources().getDisplayMetrics().density * 1.12f + 2f;
     }
 
-    static void fitCakeCalendar(Context c, RemoteViews v, float panelWidth, float scale) {
+    static void fitCalendarHeader(Context c, RemoteViews v, float panelWidth, float scale, boolean cake) {
         final int dp = android.util.TypedValue.COMPLEX_UNIT_DIP, sp = android.util.TypedValue.COMPLEX_UNIT_SP;
-        float iconWidth = Math.max(12f, Math.min(20f, 20f * scale));
-        v.setViewLayoutWidth(R.id.cake_calendar, iconWidth, dp);
-        v.setViewLayoutHeight(R.id.cake_calendar, Math.min(24f, 24f * scale), dp);
+        float iconSide = Math.min(28f, Math.max(18f, 28f * scale));
+        iconSide = Math.min(iconSide, panelWidth * 0.26f);
+        v.setViewLayoutWidth(R.id.cake_calendar, iconSide, dp);
+        v.setViewLayoutHeight(R.id.cake_calendar, iconSide, dp);
         java.util.Date now = new java.util.Date();
         java.util.Locale locale = java.util.Locale.getDefault();
         String date = new java.text.SimpleDateFormat("d MMMM", locale).format(now);
         String weekday = new java.text.SimpleDateFormat("EEEE", locale).format(now);
-        android.graphics.Paint paint = new android.graphics.Paint();
-        paint.setTextSize(android.util.TypedValue.applyDimension(sp, 10f, c.getResources().getDisplayMetrics()));
-        float weekdayDp = paint.measureText(weekday) / c.getResources().getDisplayMetrics().density;
-        float reserve = Math.min(panelWidth * 0.48f, Math.max(28f, weekdayDp)) + 8f + iconWidth + 2f;
-        v.setTextViewTextSize(R.id.date, sp, fitText(c, date, 22f * scale, panelWidth - reserve, true));
+        float available = Math.max(2f, panelWidth - 8f - (cake ? iconSide + 2f : 0f) - 4f);
+        float dateSp = 22f * scale, weekdaySp = 14f * scale;
+        float needed = textWidthDp(c, date, dateSp) + textWidthDp(c, weekday, weekdaySp);
+        float factor = Math.min(1f, available / needed);
+        dateSp = Math.max(6f, dateSp * factor);
+        weekdaySp = Math.max(6f, weekdaySp * factor);
+        float dateWidth = Math.min(textWidthDp(c, date, dateSp),
+                Math.max(1f, available - textWidthDp(c, weekday, weekdaySp)));
+        v.setViewLayoutWidth(R.id.date, Math.max(1f, dateWidth), dp);
+        v.setTextViewTextSize(R.id.date, sp, dateSp);
+        v.setTextViewTextSize(R.id.wday, sp, weekdaySp);
     }
 
     static void fitCakeClock(Context c, RemoteViews v, float panelWidth, float scale) {
         final int dp = android.util.TypedValue.COMPLEX_UNIT_DIP, sp = android.util.TypedValue.COMPLEX_UNIT_SP;
-        float iconWidth = Math.max(12f, Math.min(22f, 22f * scale));
-        v.setViewLayoutWidth(R.id.cake_clock, iconWidth, dp);
-        v.setViewLayoutHeight(R.id.cake_clock, Math.min(24f, 24f * scale), dp);
+        float iconSide = Math.min(28f, Math.max(18f, 28f * scale));
+        iconSide = Math.min(iconSide, panelWidth * 0.40f);
+        v.setViewLayoutWidth(R.id.cake_clock, iconSide, dp);
+        v.setViewLayoutHeight(R.id.cake_clock, iconSide, dp);
         float density = c.getResources().getDisplayMetrics().density;
         v.setViewPadding(R.id.time, 0, 0, Math.round(3f * density), Math.round(2f * density));
-        v.setTextViewTextSize(R.id.time, sp, fitText(c, "00:00", 24f * scale, panelWidth - iconWidth - 3f, true));
+        float desired = 24f * scale;
+        float fit = Math.max(6f, desired * Math.min(1f,
+                Math.max(1f, panelWidth - iconSide - 5f) / textWidthDp(c, "88:88", desired)));
+        v.setTextViewTextSize(R.id.time, sp, fit);
     }
 
     static boolean isLight(int col) {
