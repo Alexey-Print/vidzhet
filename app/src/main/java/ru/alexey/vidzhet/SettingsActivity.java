@@ -134,10 +134,11 @@ public class SettingsActivity extends Activity {
             pin.setTextColor(0xFF062033);
             pin.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF4FC3F7));
             pin.setOnClickListener(v -> {
-                if (awm.isRequestPinAppWidgetSupported()) {
-                    awm.requestPinAppWidget(cn, null, null);
-                } else {
-                    Toast.makeText(this, "Этот телефон не умеет ставить виджет сам. Добавьте через «Виджеты».", Toast.LENGTH_LONG).show();
+                if (!requestPinSafely(awm, cn)) {
+                    new android.app.AlertDialog.Builder(this)
+                        .setTitle("Добавление виджета")
+                        .setMessage("Удерживайте палец на свободном месте рабочего стола, откройте «Виджеты» и выберите «Часы-календарь».")
+                        .setPositiveButton("Понятно", null).show();
                 }
             });
             LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, dp(44));
@@ -352,6 +353,15 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    static boolean requestPinSafely(android.appwidget.AppWidgetManager manager, android.content.ComponentName provider) {
+        try {
+            return manager != null && manager.isRequestPinAppWidgetSupported() && manager.requestPinAppWidget(provider, null, null);
+        } catch (RuntimeException e) {
+            android.util.Log.w("SettingsActivity", "Launcher declined widget pin", e);
+            return false;
+        }
+    }
+
     Button birthdayPinButton(String name, Class<?> provider) {
         Button b = new Button(this);
         b.setText(name);
@@ -363,7 +373,7 @@ public class SettingsActivity extends Activity {
         b.setOnClickListener(v -> {
             android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(this);
             android.content.ComponentName cn = new android.content.ComponentName(this, provider);
-            if (m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(cn, null, null)) {
+            if (requestPinSafely(m, cn)) {
                 Toast.makeText(this, "Подтвердите добавление на рабочий стол", Toast.LENGTH_SHORT).show();
             } else {
                 new android.app.AlertDialog.Builder(this)
