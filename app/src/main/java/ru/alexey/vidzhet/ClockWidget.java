@@ -105,7 +105,7 @@ public class ClockWidget extends AppWidgetProvider {
         SharedPreferences p = c.getSharedPreferences(P, Context.MODE_PRIVATE);
         if (original(p)) return build(c);
         java.util.ArrayList<android.util.SizeF> sizes = opts.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
-        if (sizes != null && !sizes.isEmpty() && sizes.size() <= 16) {
+        if (sizes != null && !sizes.isEmpty() && sizes.size() <= 4) {
             java.util.Map<android.util.SizeF, RemoteViews> variants = new java.util.LinkedHashMap<>();
             for (android.util.SizeF s : sizes) {
                 if (s != null && s.getWidth() > 0 && s.getHeight() > 0)
@@ -129,7 +129,7 @@ public class ClockWidget extends AppWidgetProvider {
         SharedPreferences p = c.getSharedPreferences(P, Context.MODE_PRIVATE);
         boolean sized = !original(p);
         RemoteViews v = new RemoteViews(c.getPackageName(), sized ? R.layout.widget_sized : R.layout.widget);
-        if (sized) applySize(v, p, width, height);
+        int dialDp = sized ? applySize(c, v, p, width, height) : 0;
 
         v.setInt(R.id.bg, "setImageAlpha", Math.round(alpha(p) * 255 / 100f));
         v.setTextColor(R.id.time, Pal.COLORS[time(p)]);
@@ -149,6 +149,11 @@ public class ClockWidget extends AppWidgetProvider {
             hh = Icon.createWithBitmap(Dial.hand(c, 45, 9, hc));
             mh = Icon.createWithBitmap(Dial.hand(c, 72, 7, hc));
         }
+        if (dialDp > 0) {
+            dial = scaleIcon(c, dial, dialDp);
+            hh = scaleIcon(c, hh, dialDp);
+            mh = scaleIcon(c, mh, dialDp);
+        }
         for (int cid : new int[]{R.id.analog, R.id.analog_nosec}) {
             v.setIcon(cid, "setDial", dial);
             v.setIcon(cid, "setHourHand", hh);
@@ -157,7 +162,10 @@ public class ClockWidget extends AppWidgetProvider {
         boolean sec = showSec(p);
         v.setViewVisibility(R.id.analog, sec ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.analog_nosec, sec ? View.GONE : View.VISIBLE);
-        if (sec) v.setIcon(R.id.analog, "setSecondHand", Icon.createWithResource(c, Pal.SECOND[second(p)]));
+        if (sec) {
+            Icon sh = Icon.createWithResource(c, Pal.SECOND[second(p)]);
+            v.setIcon(R.id.analog, "setSecondHand", dialDp > 0 ? scaleIcon(c, sh, dialDp) : sh);
+        }
 
         int we = Pal.COLORS[weekend(p)];
         v.setTextColor(HDR[5], we);
@@ -236,7 +244,19 @@ public class ClockWidget extends AppWidgetProvider {
         return v;
     }
 
-    static void applySize(RemoteViews v, SharedPreferences p, float width, float height) {
+    // All four dial layers must have the same intrinsic size to stay aligned.
+    static Icon scaleIcon(Context c, Icon icon, int dp) {
+        android.graphics.drawable.Drawable d = icon.loadDrawable(c);
+        if (d == null) return icon;
+        int px = Math.max(1, Math.round(dp * c.getResources().getDisplayMetrics().density));
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888);
+        b.setDensity(c.getResources().getDisplayMetrics().densityDpi);
+        d.setBounds(0, 0, px, px);
+        d.draw(new android.graphics.Canvas(b));
+        return Icon.createWithBitmap(b);
+    }
+
+    static int applySize(Context c, RemoteViews v, SharedPreferences p, float width, float height) {
         final int dp = android.util.TypedValue.COMPLEX_UNIT_DIP;
         final int sp = android.util.TypedValue.COMPLEX_UNIT_SP;
         int mode = mode(p);
@@ -264,13 +284,20 @@ public class ClockWidget extends AppWidgetProvider {
         v.setViewLayoutWidth(R.id.right, Math.max(1, (int) tw), dp);
         v.setViewLayoutHeight(R.id.left, Math.min(h, h * cs), dp);
         v.setViewLayoutHeight(R.id.right, Math.min(h, h * ts), dp);
+        float fontScale = Math.max(1f, c.getResources().getConfiguration().fontScale);
         float textC = Math.min(cs, Math.max(0.6f, cw / baseC));
+        if (textC > 1f) textC = Math.min(textC, Math.max(1f,
+                (Math.min(h, h * cs) - 4) / (30 + 7 * 13 * fontScale)));
+        float baseTimeHeight = 30 * fontScale;
+        float baseDial = Math.max(8, Math.min(160, Math.min(baseT, h - baseTimeHeight)));
         float textT = Math.min(ts, Math.max(0.6f, tw / baseT));
+        if (textT > 1f) textT = Math.min(textT, Math.max(1f, h / (baseDial + baseTimeHeight)));
         v.setViewLayoutHeight(R.id.date_header, 30 * textC, dp);
         v.setTextViewTextSize(R.id.date, sp, 22 * textC);
         for (int id : HDR) v.setTextViewTextSize(id, sp, 11 * textC);
         for (int id : CELLS) v.setTextViewTextSize(id, sp, 11 * textC);
         v.setTextViewTextSize(R.id.time, sp, 24 * textT);
+        return mode == 1 || ts == 1f ? 0 : Math.max(8, Math.round(baseDial * textT));
     }
 
     static boolean isLight(int col) {
