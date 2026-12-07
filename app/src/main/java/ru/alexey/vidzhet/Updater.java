@@ -79,7 +79,7 @@ public class Updater {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(c, CH)
                 .setSmallIcon(R.drawable.ic_notify)
-                .setContentTitle("Часы-календарь: есть обновление")
+                .setContentTitle("Календарь жизни: есть обновление")
                 .setContentText("Нажмите, чтобы обновить")
                 .setContentIntent(pi)
                 .setAutoCancel(true)
@@ -141,7 +141,7 @@ public class Updater {
     // скачать и открыть установщик
     static void install(Activity a) {
         if (!a.getPackageManager().canRequestPackageInstalls()) {
-            Toast.makeText(a, "Разрешите установку для «Часы-календарь» и нажмите «Обновить» ещё раз", Toast.LENGTH_LONG).show();
+            Toast.makeText(a, "Разрешите установку для «Календарь жизни» и нажмите «Обновить» ещё раз", Toast.LENGTH_LONG).show();
             try {
                 a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
             } catch (RuntimeException e) {

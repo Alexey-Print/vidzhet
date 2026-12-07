@@ -14,7 +14,7 @@ import java.io.FileNotFoundException;
 // снимок камеры (пишется сразу внутрь программы) и скачанное обновление
 public class FilesProvider extends ContentProvider {
     static final String AUTH = "ru.alexey.vidzhet.files";
-    static final String NAME = "Часы-календарь.apk";
+    static final String NAME = "Календарь жизни.apk";
     public static final Uri APK = Uri.parse("content://" + AUTH + "/apk/" + Uri.encode(NAME));
     public static final Uri CAM = Uri.parse("content://" + AUTH + "/cam/cam.jpg");
     public static final Uri UPDATE = Uri.parse("content://" + AUTH + "/update/" + Uri.encode(NAME));
