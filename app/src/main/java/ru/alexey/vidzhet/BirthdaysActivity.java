@@ -68,12 +68,15 @@ public class BirthdaysActivity extends Activity {
         LinearLayout nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
         Button back = new Button(this);
-        back.setText("‹ Назад");
+        back.setText(isTaskRoot() ? "Календарь" : "‹ Назад");
         back.setAllCaps(false);
         back.setTextColor(Color.WHITE);
         back.setBackground(Ui.round(this, 0xFF3A3F47, 22));
         Ui.fit(back);
-        back.setOnClickListener(v -> finish());
+        back.setOnClickListener(v -> {
+            if (isTaskRoot()) startActivity(new Intent(this, CalendarActivity.class));
+            finish();
+        });
         Button exit = new Button(this);
         exit.setText("Выйти");
         exit.setAllCaps(false);
