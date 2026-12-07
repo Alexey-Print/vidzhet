@@ -247,8 +247,10 @@ public class ClockWidget extends AppWidgetProvider {
         PendingIntent alarms = PendingIntent.getActivity(c, 11,
                 new Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        v.setOnClickPendingIntent(R.id.analog, alarms);
-        v.setOnClickPendingIntent(R.id.analog_nosec, alarms);
+        // In clock-only mode a tap anywhere on the clock opens settings.
+        // Combined mode keeps its existing direct alarm shortcut.
+        v.setOnClickPendingIntent(R.id.analog, widgetMode == 2 ? settings : alarms);
+        v.setOnClickPendingIntent(R.id.analog_nosec, widgetMode == 2 ? settings : alarms);
 
         PendingIntent calPi = PendingIntent.getActivity(c, 12,
                 new Intent(c, CalendarActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK),
