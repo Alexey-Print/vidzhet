@@ -22,6 +22,7 @@ public class SettingsActivity extends Activity {
     FrameLayout preview;
     LinearLayout root;
     Button updBtn;
+    TextView birthdayWidgetStatus;
 
     int dp(float v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
@@ -136,6 +137,7 @@ public class SettingsActivity extends Activity {
 
         LinearLayout main = root;
         if (!dialMode) {
+            addBirthdayWidgetPicker(main);
             TextView heading = new TextView(this);
             heading.setText("Настройки виджета");
             heading.setTextColor(0xFF66D17A);
@@ -271,7 +273,7 @@ public class SettingsActivity extends Activity {
         setContentView(sv);
     }
 
-    // Секции закрыты по умолчанию, скрытие не меняет ни одной настройки.
+    // Общий вид открыт при входе; дополнительные разделы свёрнуты.
     LinearLayout section(LinearLayout parent, String title) {
         Button header = new Button(this);
         header.setAllCaps(false);
@@ -281,14 +283,14 @@ public class SettingsActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
         header.setPadding(dp(14), 0, dp(12), 0);
         header.setBackground(Ui.round(this, primary ? 0xFF244533 : 0xFF272B31, 14));
-        header.setText(title + "  ▾");
+        header.setText(title + (primary ? "  ▴" : "  ▾"));
         Ui.fit(header);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, dp(primary ? 44 : 36));
         hp.topMargin = dp(primary ? 6 : 5);
         parent.addView(header, hp);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setVisibility(View.GONE);
+        body.setVisibility(primary ? View.VISIBLE : View.GONE);
         body.setPadding(0, dp(4), 0, dp(4));
         parent.addView(body, new LinearLayout.LayoutParams(-1, -2));
         header.setOnClickListener(v -> {
@@ -299,6 +301,66 @@ public class SettingsActivity extends Activity {
             header.setBackground(Ui.round(this, open || primary ? 0xFF244533 : 0xFF272B31, 14));
         });
         return body;
+    }
+
+    // Независимые виджеты: не меняют выбранный режим основного виджета.
+    void addBirthdayWidgetPicker(LinearLayout parent) {
+        TextView heading = label("Отдельные виджеты дней рождения");
+        heading.setTextColor(0xFFFF91C5);
+        heading.setTypeface(null, android.graphics.Typeface.BOLD);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
+        hp.topMargin = dp(8);
+        parent.addView(heading, hp);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        Button icon = birthdayPinButton("Ярлык ДР", BirthdayIconWidget.class);
+        Button countdown = birthdayPinButton("Обратный отсчёт", BirthdayCountdownWidget.class);
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(0, dp(44), 1);
+        ip.rightMargin = dp(4);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, dp(44), 1);
+        cp.leftMargin = dp(4);
+        row.addView(icon, ip);
+        row.addView(countdown, cp);
+        parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
+
+        birthdayWidgetStatus = label("");
+        birthdayWidgetStatus.setTextSize(11);
+        birthdayWidgetStatus.setTextColor(0xFFB7B7B7);
+        parent.addView(birthdayWidgetStatus);
+        updateBirthdayWidgetStatus();
+    }
+
+    Button birthdayPinButton(String name, Class<?> provider) {
+        Button b = new Button(this);
+        b.setText(name);
+        b.setAllCaps(false);
+        b.setTextSize(13);
+        b.setTextColor(0xFFFFD4E9);
+        b.setBackground(Ui.round(this, 0xFF47283E, 14));
+        Ui.fit(b);
+        b.setOnClickListener(v -> {
+            android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(this);
+            android.content.ComponentName cn = new android.content.ComponentName(this, provider);
+            if (m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(cn, null, null)) {
+                Toast.makeText(this, "Подтвердите добавление на рабочий стол", Toast.LENGTH_SHORT).show();
+            } else {
+                new android.app.AlertDialog.Builder(this)
+                        .setTitle("Добавление виджета")
+                        .setMessage("Удерживайте палец на рабочем столе, откройте «Виджеты», найдите «Часы-календарь» и выберите нужный виджет дней рождения.")
+                        .setPositiveButton("Понятно", null).show();
+            }
+        });
+        return b;
+    }
+
+    void updateBirthdayWidgetStatus() {
+        if (birthdayWidgetStatus == null) return;
+        android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(this);
+        int icons = m.getAppWidgetIds(new android.content.ComponentName(this, BirthdayIconWidget.class)).length;
+        int timers = m.getAppWidgetIds(new android.content.ComponentName(this, BirthdayCountdownWidget.class)).length;
+        birthdayWidgetStatus.setText("На экране: ярлык — " + (icons > 0 ? "есть" : "нет")
+                + ", отсчёт — " + (timers > 0 ? "есть" : "нет") + ". Нажмите, чтобы добавить.");
     }
 
     void widgetModeRows() {
@@ -435,6 +497,7 @@ public class SettingsActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (preview != null) refresh();
+        updateBirthdayWidgetStatus();
     }
 
     void refresh() {
