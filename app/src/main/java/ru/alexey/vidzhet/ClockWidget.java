@@ -106,6 +106,7 @@ public class ClockWidget extends AppWidgetProvider {
 
     static RemoteViews buildForOptions(Context c, android.os.Bundle opts) {
         SharedPreferences p = c.getSharedPreferences(P, Context.MODE_PRIVATE);
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
         java.util.ArrayList<android.util.SizeF> sizes = opts.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
         if (sizes != null && !sizes.isEmpty() && sizes.size() <= 4) {
             java.util.Map<android.util.SizeF, RemoteViews> variants = new java.util.LinkedHashMap<>();
@@ -114,6 +115,7 @@ public class ClockWidget extends AppWidgetProvider {
                     variants.put(s, build(c, s.getWidth(), s.getHeight()));
             }
             if (!variants.isEmpty()) return new RemoteViews(variants);
+        }
         }
         float pw = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300);
         float ph = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 150);
@@ -130,7 +132,8 @@ public class ClockWidget extends AppWidgetProvider {
     static RemoteViews build(Context c, float width, float height) {
         SharedPreferences p = c.getSharedPreferences(P, Context.MODE_PRIVATE);
         boolean sized = !original(p);
-        RemoteViews v = new RemoteViews(c.getPackageName(), sized ? R.layout.widget_sized : R.layout.widget);
+        boolean modern = android.os.Build.VERSION.SDK_INT >= 31;
+        RemoteViews v = new RemoteViews(c.getPackageName(), modern ? (sized ? R.layout.widget_sized : R.layout.widget) : R.layout.widget_legacy);
         int dialDp = sized ? applySize(c, v, p, width, height) : 0;
         if (!sized) fitCalendarHeader(c, v, Math.max(40, width - 22) * 1.6f / 2.6f, 1f, showCake(p));
 
@@ -139,6 +142,7 @@ public class ClockWidget extends AppWidgetProvider {
         int dc = Pal.COLORS[date(p)];
         v.setTextColor(R.id.date, dc);
         v.setTextColor(R.id.wday, Pal.COLORS[wday(p)]);
+        if (modern) {
         int ds = dialStyle(p);
         Icon dial, hh, mh;
         int hc = Pal.COLORS[handColor(p)];
@@ -168,6 +172,11 @@ public class ClockWidget extends AppWidgetProvider {
         if (sec) {
             Icon sh = Icon.createWithResource(c, Pal.SECOND[second(p)]);
             v.setIcon(R.id.analog, "setSecondHand", dialDp > 0 ? scaleIcon(c, sh, dialDp) : sh);
+        }
+
+        } else {
+            v.setViewVisibility(R.id.analog, View.GONE);
+            v.setViewVisibility(R.id.analog_nosec, View.VISIBLE);
         }
 
         int we = Pal.COLORS[weekend(p)];
@@ -311,10 +320,10 @@ public class ClockWidget extends AppWidgetProvider {
         }
         v.setViewVisibility(R.id.left, mode == 2 ? View.GONE : View.VISIBLE);
         v.setViewVisibility(R.id.right, mode == 1 ? View.GONE : View.VISIBLE);
-        v.setViewLayoutWidth(R.id.left, Math.max(1, (int) cw), dp);
-        v.setViewLayoutWidth(R.id.right, Math.max(1, (int) tw), dp);
-        v.setViewLayoutHeight(R.id.left, Math.min(h, h * cs), dp);
-        v.setViewLayoutHeight(R.id.right, Math.min(h, h * ts), dp);
+        if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutWidth(R.id.left, Math.max(1, (int) cw), dp);
+        if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutWidth(R.id.right, Math.max(1, (int) tw), dp);
+        if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutHeight(R.id.left, Math.min(h, h * cs), dp);
+        if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutHeight(R.id.right, Math.min(h, h * ts), dp);
         float fontScale = Math.max(1f, c.getResources().getConfiguration().fontScale);
         float textC = Math.min(cs, Math.max(0.6f, cw / baseC));
         if (textC > 1f) textC = Math.min(textC, Math.max(1f,
@@ -323,7 +332,7 @@ public class ClockWidget extends AppWidgetProvider {
         float baseDial = Math.max(8, Math.min(160, Math.min(baseT, h - baseTimeHeight)));
         float textT = Math.min(ts, Math.max(0.6f, tw / baseT));
         if (textT > 1f) textT = Math.min(textT, Math.max(1f, h / (baseDial + baseTimeHeight)));
-        v.setViewLayoutHeight(R.id.date_header, 30 * textC, dp);
+        if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutHeight(R.id.date_header, 30 * textC, dp);
         v.setTextViewTextSize(R.id.date, sp, 22 * textC);
         for (int id : HDR) v.setTextViewTextSize(id, sp, 11 * textC);
         for (int id : CELLS) v.setTextViewTextSize(id, sp, 11 * textC);
@@ -347,8 +356,8 @@ public class ClockWidget extends AppWidgetProvider {
         final int dp = android.util.TypedValue.COMPLEX_UNIT_DIP, sp = android.util.TypedValue.COMPLEX_UNIT_SP;
         float iconSide = Math.min(28f, Math.max(18f, 28f * scale));
         iconSide = Math.min(iconSide, panelWidth * 0.26f);
-        v.setViewLayoutWidth(R.id.cake_calendar, iconSide, dp);
-        v.setViewLayoutHeight(R.id.cake_calendar, iconSide, dp);
+        if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutWidth(R.id.cake_calendar, iconSide, dp);
+        if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutHeight(R.id.cake_calendar, iconSide, dp);
         java.util.Date now = new java.util.Date();
         java.util.Locale locale = java.util.Locale.getDefault();
         String date = new java.text.SimpleDateFormat("d MMMM", locale).format(now);
@@ -361,7 +370,7 @@ public class ClockWidget extends AppWidgetProvider {
         weekdaySp = Math.max(6f, weekdaySp * factor);
         float dateWidth = Math.min(textWidthDp(c, date, dateSp),
                 Math.max(1f, available - textWidthDp(c, weekday, weekdaySp)));
-        v.setViewLayoutWidth(R.id.date, Math.max(1f, dateWidth), dp);
+        if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutWidth(R.id.date, Math.max(1f, dateWidth), dp);
         v.setTextViewTextSize(R.id.date, sp, dateSp);
         v.setTextViewTextSize(R.id.wday, sp, weekdaySp);
     }
@@ -370,8 +379,8 @@ public class ClockWidget extends AppWidgetProvider {
         final int dp = android.util.TypedValue.COMPLEX_UNIT_DIP, sp = android.util.TypedValue.COMPLEX_UNIT_SP;
         float iconSide = Math.min(28f, Math.max(18f, 28f * scale));
         iconSide = Math.min(iconSide, panelWidth * 0.40f);
-        v.setViewLayoutWidth(R.id.cake_clock, iconSide, dp);
-        v.setViewLayoutHeight(R.id.cake_clock, iconSide, dp);
+        if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutWidth(R.id.cake_clock, iconSide, dp);
+        if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutHeight(R.id.cake_clock, iconSide, dp);
         float density = c.getResources().getDisplayMetrics().density;
         v.setViewPadding(R.id.time, 0, 0, Math.round(3f * density), Math.round(2f * density));
         float desired = 24f * scale;
