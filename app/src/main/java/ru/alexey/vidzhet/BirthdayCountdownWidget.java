@@ -139,7 +139,7 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
         }
     }
 
-    static void bindInline(Context c, RemoteViews v, SharedPreferences p, List<Birthdays.B> all, float height) {
+    static void bindInline(Context c, RemoteViews v, SharedPreferences p, List<Birthdays.B> all, float height, float width) {
         Event e = inline(p) && ClockWidget.mode(p) != 1 && height >= 110 ? nearest(all) : null;
         v.setViewVisibility(R.id.inline_birthday, e == null ? View.GONE : View.VISIBLE);
         if (e == null) {
@@ -147,6 +147,12 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
             return;
         }
         v.setTextViewText(R.id.inline_name, e.name);
+        float panelWidth = Math.max(30, (width - 22f) / 2.6f * Math.min(1f, ClockWidget.size(p, "clockSize") / 100f));
+        float fontScale = Math.max(1f, c.getResources().getConfiguration().fontScale);
+        String sample = prefix(e) + (seconds(p) ? "88:88:88" : "88:88");
+        float timerSp = Math.max(7f, Math.min(11f, (panelWidth - 4f) / (sample.length() * 0.64f * fontScale)));
+        v.setTextViewTextSize(R.id.inline_timer, TypedValue.COMPLEX_UNIT_SP, timerSp);
+        v.setTextViewTextSize(R.id.inline_status, TypedValue.COMPLEX_UNIT_SP, e.days == 0 ? 11f : timerSp);
         bindTimer(v, p, e, R.id.inline_timer, R.id.inline_status, "Сегодня!");
         v.setOnClickPendingIntent(R.id.inline_birthday, BirthdayIconWidget.open(c));
     }
