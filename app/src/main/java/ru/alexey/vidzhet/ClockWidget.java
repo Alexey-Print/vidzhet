@@ -100,7 +100,8 @@ public class ClockWidget extends AppWidgetProvider {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, ClockWidget.class));
         for (int id : ids) m.updateAppWidget(id, buildForOptions(c, m.getAppWidgetOptions(id)));
-        BirthdayCountdownWidget.refreshAll(c);
+        try { BirthdayCountdownWidget.refreshAll(c); }
+        catch (RuntimeException e) { android.util.Log.w("ClockWidget", "Birthday widget refresh failed", e); }
     }
 
     static RemoteViews buildForOptions(Context c, android.os.Bundle opts) {
