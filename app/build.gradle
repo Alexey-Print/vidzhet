@@ -4,7 +4,7 @@ android {
     compileSdk 34
     defaultConfig {
         applicationId 'ru.alexey.vidzhet'
-        minSdk 31
+        minSdk 26
         targetSdk 34
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer)
         versionName "1." + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
