@@ -6,6 +6,7 @@ android {
         applicationId 'ru.alexey.vidzhet'
         minSdk 26
         targetSdk 34
+        testInstrumentationRunner 'ru.alexey.vidzhet.CompatSmoke'
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer)
         versionName "1." + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
     }
