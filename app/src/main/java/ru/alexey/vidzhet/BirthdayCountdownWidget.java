@@ -47,11 +47,16 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
             if (a != null) a.cancel(midnightIntent(c));
             return;
         }
-        for (int id : ids) m.updateAppWidget(id, build(c));
+        for (int id : ids) m.updateAppWidget(id, build(c, m.getAppWidgetOptions(id)));
         schedule(c);
     }
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { refreshAll(c); }
+
+    @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, android.os.Bundle options) {
+        super.onAppWidgetOptionsChanged(c, m, id, options);
+        m.updateAppWidget(id, build(c, options));
+    }
 
     @Override public void onReceive(Context c, Intent i) {
         super.onReceive(c, i);
@@ -146,18 +151,25 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.inline_birthday, BirthdayIconWidget.open(c));
     }
 
-    static RemoteViews build(Context c) {
+    static RemoteViews build(Context c, android.os.Bundle options) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.birthday_countdown);
         SharedPreferences p = prefs(c);
         v.setOnClickPendingIntent(R.id.birthday_countdown_root, BirthdayIconWidget.open(c));
         v.setInt(R.id.birthday_background, "setImageAlpha", Math.round(opacity(p) * 2.55f));
         float scale = size(p) / 100f;
-        v.setViewLayoutWidth(R.id.birthday_art, 44f * scale, TypedValue.COMPLEX_UNIT_DIP);
+        float width = Math.max(100f, options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 200));
+        float fontScale = Math.max(1f, c.getResources().getConfiguration().fontScale);
+        float artWidth = Math.min(44f * scale, width * 0.26f);
+        v.setViewLayoutWidth(R.id.birthday_art, artWidth, TypedValue.COMPLEX_UNIT_DIP);
         v.setTextViewTextSize(R.id.birthday_name, TypedValue.COMPLEX_UNIT_SP, 16f * scale);
         v.setTextViewTextSize(R.id.birthday_date, TypedValue.COMPLEX_UNIT_SP, 12f * scale);
         v.setTextViewTextSize(R.id.birthday_status, TypedValue.COMPLEX_UNIT_SP, 14f * scale);
-        v.setTextViewTextSize(R.id.birthday_timer, TypedValue.COMPLEX_UNIT_SP, 16f * scale);
         Event e = nearest(Birthdays.load(c));
+        String sample = e == null ? "" : prefix(e) + (seconds(p) ? "88:88:88" : "88:88");
+        float maxTimer = Math.max(8f, (width - artWidth - 29f) / (Math.max(1, sample.length()) * 0.64f * fontScale));
+        v.setTextViewTextSize(R.id.birthday_timer, TypedValue.COMPLEX_UNIT_SP, Math.min(16f * scale, maxTimer));
+        if (e != null && e.days > 0) v.setTextViewTextSize(R.id.birthday_status,
+                TypedValue.COMPLEX_UNIT_SP, Math.min(16f * scale, maxTimer));
         v.setTextViewText(R.id.birthday_name, e == null ? "Дни рождения" : e.name);
         v.setTextViewText(R.id.birthday_date, e == null ? "Список пока пуст" : e.date);
         bindTimer(v, p, e, R.id.birthday_timer, R.id.birthday_status, "Сегодня день рождения!");
