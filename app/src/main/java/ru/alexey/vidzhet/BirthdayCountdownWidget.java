@@ -59,7 +59,7 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
 
     static void schedule(Context c) {
         AlarmManager a = c.getSystemService(AlarmManager.class);
-        if (a != null) a.set(AlarmManager.RTC, nextMidnight() + 1000L, midnightIntent(c));
+        if (a != null) a.setAndAllowWhileIdle(AlarmManager.RTC, nextMidnight() + 1000L, midnightIntent(c));
     }
 
     static RemoteViews build(Context c) {
