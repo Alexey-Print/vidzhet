@@ -24,6 +24,7 @@ public class SettingsActivity extends Activity {
     Button updBtn;
     TextView birthdayWidgetStatus, currentSummary;
     boolean previewQueued;
+    Switch inlineSwitch;
 
     int dp(float v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
@@ -403,6 +404,7 @@ public class SettingsActivity extends Activity {
         sw.setText("Отсчёт под стрелочными часами");
         sw.setTextSize(14); sw.setTextColor(Color.WHITE);
         sw.setChecked(BirthdayCountdownWidget.inline(p));
+        inlineSwitch = sw;
         sw.setOnCheckedChangeListener((v, checked) -> {
             p.edit().putBoolean("inlineBirthday", checked).apply();
             refresh();
@@ -626,6 +628,8 @@ public class SettingsActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (inlineSwitch != null && inlineSwitch.isChecked() != BirthdayCountdownWidget.inline(p))
+            inlineSwitch.setChecked(BirthdayCountdownWidget.inline(p));
         refresh();
         updateBirthdayWidgetStatus();
     }
@@ -652,7 +656,26 @@ public class SettingsActivity extends Activity {
             float width = preview.getWidth() > 0 ? preview.getWidth() / density :
                     getResources().getDisplayMetrics().widthPixels / density - 24;
             float height = preview.getHeight() > 0 ? preview.getHeight() / density : 150;
-            View v = ClockWidget.build(this, width, height).apply(this, preview);
+            android.widget.RemoteViews remote = ClockWidget.build(this, width, height);
+            View v;
+            try {
+                v = remote.apply(this, preview);
+            } catch (RuntimeException directError) {
+                // Some launchers support RemoteViews actions which require a real widget host.
+                android.appwidget.AppWidgetManager manager = android.appwidget.AppWidgetManager.getInstance(this);
+                android.content.ComponentName provider = new android.content.ComponentName(this, ClockWidget.class);
+                android.appwidget.AppWidgetProviderInfo info = null;
+                for (android.appwidget.AppWidgetProviderInfo item : manager.getInstalledProviders()) {
+                    if (provider.equals(item.provider)) { info = item; break; }
+                }
+                if (info == null) throw directError;
+                android.appwidget.AppWidgetHostView host = new android.appwidget.AppWidgetHostView(this);
+                int[] ids = manager.getAppWidgetIds(provider);
+                host.setAppWidget(ids.length > 0 ? ids[0] : android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID, info);
+                host.setPadding(0, 0, 0, 0);
+                host.updateAppWidget(remote);
+                v = host;
+            }
             // Never remove the last successful preview before a replacement is ready.
             preview.removeAllViews();
             preview.addView(v, new FrameLayout.LayoutParams(-1, -1));
