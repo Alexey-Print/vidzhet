@@ -22,7 +22,8 @@ public class SettingsActivity extends Activity {
     FrameLayout preview;
     LinearLayout root;
     Button updBtn;
-    TextView birthdayWidgetStatus;
+    TextView birthdayWidgetStatus, currentSummary;
+    boolean previewQueued;
 
     int dp(float v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
@@ -32,7 +33,8 @@ public class SettingsActivity extends Activity {
         super.onCreate(b);
         p = getSharedPreferences(ClockWidget.P, MODE_PRIVATE);
         getWindow().setStatusBarColor(Color.BLACK);
-        build();
+        if (getIntent().getBooleanExtra("birthdayWidgets", false)) buildBirthdaySettings();
+        else build();
         if (android.os.Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 5);
@@ -51,7 +53,7 @@ public class SettingsActivity extends Activity {
         preview = new FrameLayout(this);
         root.addView(preview, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)));
         preview.addOnLayoutChangeListener((v, l, t, right, bottom, oldL, oldT, oldR, oldB) -> {
-            if (right - l != oldR - oldL && right > l) refreshPreview();
+            if (right - l != oldR - oldL && right > l) queuePreview();
         });
         refresh();
 
@@ -112,6 +114,13 @@ public class SettingsActivity extends Activity {
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
         bp.topMargin = dp(4);
         root.addView(btns, bp);
+        if (!dialMode) {
+            currentSummary = label("");
+            currentSummary.setTextSize(12);
+            currentSummary.setTextColor(0xFFA8DDB2);
+            root.addView(currentSummary);
+            updateCurrentSummary();
+        }
 
         // если виджета на экране нет — кнопка, которая сама предлагает его поставить
         android.appwidget.AppWidgetManager awm = android.appwidget.AppWidgetManager.getInstance(this);
@@ -162,6 +171,7 @@ public class SettingsActivity extends Activity {
                 refresh();
             });
             root.addView(cake, new LinearLayout.LayoutParams(-1, dp(44)));
+            addInlineSwitch(root);
             root = section(main, "Оформление календаря");
             colorRow("Дата", "date", null);
             colorRow("День недели", "wday", null);
@@ -329,6 +339,12 @@ public class SettingsActivity extends Activity {
         birthdayWidgetStatus.setTextColor(0xFFB7B7B7);
         parent.addView(birthdayWidgetStatus);
         updateBirthdayWidgetStatus();
+        if (!getIntent().getBooleanExtra("birthdayWidgets", false)) {
+            Button options = birthdayAction("Настройки дней рождения");
+            options.setOnClickListener(v -> startActivity(new android.content.Intent(this, SettingsActivity.class)
+                    .putExtra("birthdayWidgets", true)));
+            parent.addView(options, new LinearLayout.LayoutParams(-1, dp(38)));
+        }
     }
 
     Button birthdayPinButton(String name, Class<?> provider) {
@@ -361,6 +377,120 @@ public class SettingsActivity extends Activity {
         int timers = m.getAppWidgetIds(new android.content.ComponentName(this, BirthdayCountdownWidget.class)).length;
         birthdayWidgetStatus.setText("На экране: ярлык — " + (icons > 0 ? "есть" : "нет")
                 + ", отсчёт — " + (timers > 0 ? "есть" : "нет") + ". Нажмите, чтобы добавить.");
+    }
+
+    void updateCurrentSummary() {
+        if (currentSummary == null) return;
+        int mode = ClockWidget.mode(p);
+        String[] names = {"Календарь и часы", "Только календарь", "Только часы"};
+        currentSummary.setText("Сейчас: " + names[mode]
+                + (mode == 2 ? "" : " · календарь " + ClockWidget.size(p, "calendarSize") + "%")
+                + (mode == 1 ? "" : " · часы " + ClockWidget.size(p, "clockSize") + "%")
+                + "\nТортик: " + (ClockWidget.showCake(p) ? "вкл." : "выкл.")
+                + " · отсчёт под часами: " + (BirthdayCountdownWidget.inline(p) && mode != 1 ? "вкл." : "выкл."));
+    }
+
+    Button birthdayAction(String title) {
+        Button b = new Button(this);
+        b.setText(title); b.setAllCaps(false); b.setTextSize(14);
+        b.setTextColor(0xFFFFD4E9); b.setBackground(Ui.round(this, 0xFF47283E, 14));
+        Ui.fit(b);
+        return b;
+    }
+
+    void addInlineSwitch(LinearLayout parent) {
+        Switch sw = new Switch(this);
+        sw.setText("Отсчёт под стрелочными часами");
+        sw.setTextSize(14); sw.setTextColor(Color.WHITE);
+        sw.setChecked(BirthdayCountdownWidget.inline(p));
+        sw.setOnCheckedChangeListener((v, checked) -> {
+            p.edit().putBoolean("inlineBirthday", checked).apply();
+            refresh();
+        });
+        parent.addView(sw, new LinearLayout.LayoutParams(-1, dp(48)));
+    }
+
+    void buildBirthdaySettings() {
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(0xFF111317);
+        root.setPadding(dp(12), dp(12), dp(12), dp(12));
+        TextView title = label("Настройки дней рождения");
+        title.setTextColor(0xFFFF91C5); title.setTextSize(20);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        root.addView(title);
+        addBirthdayWidgetPicker(root);
+
+        addInlineSwitch(root);
+        Switch seconds = new Switch(this);
+        seconds.setText("Показывать секунды");
+        seconds.setTextColor(Color.WHITE); seconds.setTextSize(14);
+        seconds.setChecked(BirthdayCountdownWidget.seconds(p));
+        seconds.setOnCheckedChangeListener((v, checked) -> {
+            p.edit().putBoolean("birthdaySeconds", checked).apply();
+            refresh();
+        });
+        root.addView(seconds, new LinearLayout.LayoutParams(-1, dp(44)));
+        TextView minuteNote = label("Без секунд время обновляется примерно раз в минуту; Android может задерживать обновление.");
+        minuteNote.setTextSize(11); minuteNote.setTextColor(0xFF9A9A9A);
+        root.addView(minuteNote);
+
+        root.addView(label("Цвет обратного отсчёта"));
+        LinearLayout colors = new LinearLayout(this);
+        int[] values = {0xFFFFD56D, 0xFFFF91C5, 0xFF66D17A, 0xFF4FC3F7, 0xFFFFFFFF};
+        String[] labels = {"Золотой", "Розовый", "Зелёный", "Голубой", "Белый"};
+        Button[] swatches = new Button[values.length];
+        for (int i = 0; i < values.length; i++) {
+            final int index = i;
+            Button b = new Button(this);
+            b.setText("●"); b.setTextColor(values[i]); b.setTextSize(24);
+            b.setContentDescription(labels[i]); b.setAllCaps(false);
+            b.setBackground(Ui.round(this, BirthdayCountdownWidget.color(p) == values[i] ? 0xFF555C65 : 0xFF272B31, 10));
+            swatches[i] = b;
+            b.setOnClickListener(v -> {
+                p.edit().putInt("birthdayTimerColor", values[index]).apply();
+                for (int k = 0; k < values.length; k++)
+                    swatches[k].setBackground(Ui.round(this, k == index ? 0xFF555C65 : 0xFF272B31, 10));
+                refresh();
+            });
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, dp(40), 1);
+            bp.leftMargin = dp(2); bp.rightMargin = dp(2);
+            colors.addView(b, bp);
+        }
+        root.addView(colors);
+        birthdaySlider("Размер отдельного отсчёта", "birthdayTimerSize", 80, 120, BirthdayCountdownWidget.size(p));
+        birthdaySlider("Фон отдельного отсчёта", "birthdayBgOpacity", 0, 100, BirthdayCountdownWidget.opacity(p));
+
+        Button remove = birthdayAction("Убрать отдельный виджет");
+        remove.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
+                .setTitle("Убрать виджет")
+                .setMessage("На рабочем столе удерживайте нужный виджет и нажмите «Удалить». Дни рождения и уведомления сохранятся. Android не позволяет приложению удалить виджет вместо рабочего стола.")
+                .setPositiveButton("Понятно", null).show());
+        root.addView(remove, new LinearLayout.LayoutParams(-1, dp(44)));
+        Button back = birthdayAction("Готово");
+        back.setOnClickListener(v -> { refresh(); finish(); });
+        root.addView(back, new LinearLayout.LayoutParams(-1, dp(44)));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(root);
+        setContentView(scroll);
+    }
+
+    void birthdaySlider(String title, String key, int min, int max, int value) {
+        TextView t = label(title + " " + value + "%");
+        root.addView(t);
+        SeekBar slider = new SeekBar(this);
+        slider.setMax((max - min) / 5);
+        slider.setProgress((value - min) / 5);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar s, int progress, boolean fromUser) {
+                int n = min + progress * 5;
+                t.setText(title + " " + n + "%");
+                p.edit().putInt(key, n).apply();
+            }
+            public void onStartTrackingTouch(SeekBar s) {}
+            public void onStopTrackingTouch(SeekBar s) { refresh(); }
+        });
+        root.addView(slider, new LinearLayout.LayoutParams(-1, dp(40)));
     }
 
     void widgetModeRows() {
@@ -420,7 +550,7 @@ public class SettingsActivity extends Activity {
                 int value = 60 + v * 5;
                 caption.setText(name + " " + value + "%");
                 p.edit().putInt(key, value).apply();
-                if (user) refreshPreview();
+                if (user) { updateCurrentSummary(); queuePreview(); }
             }
             public void onStartTrackingTouch(SeekBar s) {}
             public void onStopTrackingTouch(SeekBar s) { refresh(); }
@@ -496,23 +626,43 @@ public class SettingsActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (preview != null) refresh();
+        refresh();
         updateBirthdayWidgetStatus();
     }
 
     void refresh() {
         ClockWidget.updateAll(this);
-        refreshPreview();
+        updateCurrentSummary();
+        queuePreview();
+    }
+
+    void queuePreview() {
+        if (preview == null || previewQueued) return;
+        previewQueued = true;
+        preview.post(() -> {
+            previewQueued = false;
+            refreshPreview();
+        });
     }
 
     void refreshPreview() {
-        preview.removeAllViews();
+        if (preview == null) return;
         try {
             float density = getResources().getDisplayMetrics().density;
             float width = preview.getWidth() > 0 ? preview.getWidth() / density :
                     getResources().getDisplayMetrics().widthPixels / density - 24;
-            View v = ClockWidget.build(this, width, 150).apply(this, preview);
-            preview.addView(v);
-        } catch (Exception ignored) {}
+            float height = preview.getHeight() > 0 ? preview.getHeight() / density : 150;
+            View v = ClockWidget.build(this, width, height).apply(this, preview);
+            // Never remove the last successful preview before a replacement is ready.
+            preview.removeAllViews();
+            preview.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        } catch (RuntimeException e) {
+            android.util.Log.e("SettingsActivity", "Preview rendering failed", e);
+            if (preview.getChildCount() == 0) {
+                TextView error = label("Предпросмотр недоступен. Текущие параметры указаны ниже.");
+                error.setGravity(Gravity.CENTER);
+                preview.addView(error, new FrameLayout.LayoutParams(-1, -1));
+            }
+        }
     }
 }
