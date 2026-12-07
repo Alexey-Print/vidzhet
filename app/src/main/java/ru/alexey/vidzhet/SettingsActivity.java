@@ -184,6 +184,9 @@ public class SettingsActivity extends Activity {
         }
 
         {
+        if (android.os.Build.VERSION.SDK_INT < 31) {
+            root.addView(label("На Android 8–11: стандартные стрелочные часы без секундной стрелки. Размеры панелей меняются средствами рабочего стола; размер текста — в настройках."));
+        } else {
         Switch sw = new Switch(this);
         sw.setChecked(ClockWidget.showSec(p));
         int[][] st = {{android.R.attr.state_checked}, {}};
@@ -219,6 +222,7 @@ public class SettingsActivity extends Activity {
         root.addView(nrow, np);
         colorRow("Цвет цифр", "dialc", null);
         colorRow("Цвет часовой и минутной стрелок", "handc", null);
+        }
         Button alarm = new Button(this);
         alarm.setText("Открыть будильник");
         alarm.setAllCaps(false);
