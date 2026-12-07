@@ -23,6 +23,7 @@ public class CalendarActivity extends Activity {
     LinearLayout cards;
     java.util.List<Birthdays.B> all;
     TextView title;
+    Button prev, next, today;
     GridLayout grid;
     SharedPreferences p;
     GestureDetector gd;
@@ -58,9 +59,9 @@ public class CalendarActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        Button prev = arrow("‹");
+        prev = arrow("‹");
         prev.setOnClickListener(v -> { offset--; selDay = 0; draw(); });
-        Button next = arrow("›");
+        next = arrow("›");
         next.setOnClickListener(v -> { offset++; selDay = 0; draw(); });
         title = new TextView(this);
         title.setTextColor(Color.WHITE);
@@ -86,7 +87,7 @@ public class CalendarActivity extends Activity {
 
         LinearLayout btns = new LinearLayout(this);
         btns.setOrientation(LinearLayout.HORIZONTAL);
-        Button today = new Button(this);
+        today = new Button(this);
         today.setText("Сегодня");
         today.setAllCaps(false);
         today.setTextSize(15);
@@ -112,6 +113,19 @@ public class CalendarActivity extends Activity {
         tp.topMargin = dp(12);
         root.addView(btns, tp);
 
+        // Полная ширина: прежние две кнопки не сужаются.
+        Button settings = new Button(this);
+        settings.setText("⚙ Настройки");
+        settings.setAllCaps(false);
+        settings.setTextSize(15);
+        settings.setTextColor(Color.WHITE);
+        settings.setBackground(round(0xFF2A2E35, 24));
+        Ui.fit(settings);
+        settings.setOnClickListener(v -> startActivity(new android.content.Intent(this, SettingsActivity.class)));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(44));
+        sp.topMargin = dp(8);
+        root.addView(settings, sp);
+
         // внизу экрана — версия и проверка обновлений
         root.addView(new android.view.View(this), new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(Updater.versionRow(this));
@@ -134,7 +148,21 @@ public class CalendarActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (title != null) draw();
+        if (title != null) {
+            // Отражаем изменённые цвета сразу после возврата из настроек.
+            accent = Pal.COLORS[ClockWidget.time(p)];
+            onAccent = ClockWidget.isLight(accent) ? 0xFF101010 : 0xFFFFFFFF;
+            todayC = Pal.COLORS[ClockWidget.today(p)];
+            onToday = ClockWidget.isLight(todayC) ? 0xFF101010 : 0xFFFFFFFF;
+            weekendC = Pal.COLORS[ClockWidget.weekend(p)];
+            prev.setTextColor(onAccent);
+            prev.setBackground(round(accent, 26));
+            next.setTextColor(onAccent);
+            next.setBackground(round(accent, 26));
+            today.setTextColor(onAccent);
+            today.setBackground(round(accent, 24));
+            draw();
+        }
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
