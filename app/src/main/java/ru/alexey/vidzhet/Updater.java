@@ -24,7 +24,10 @@ public class Updater {
     static final String CH = "updates";
 
     static long current(Context c) {
-        try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode(); }
+        try {
+            android.content.pm.PackageInfo info = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            return android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+        }
         catch (Exception e) { return 0; }
     }
 
