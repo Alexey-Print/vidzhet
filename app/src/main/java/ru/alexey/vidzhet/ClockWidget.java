@@ -43,6 +43,16 @@ public class ClockWidget extends AppWidgetProvider {
     static int handColor(SharedPreferences p) { return p.getInt("handc", 10); }
     static int alpha(SharedPreferences p)   { return p.getInt("alpha", 100); }
 
+    // 0 = both, 1 = calendar, 2 = clock. Legacy defaults stay unchanged.
+    static int mode(SharedPreferences p) { return Math.max(0, Math.min(2, p.getInt("widgetMode", 0))); }
+    static int size(SharedPreferences p, String key) { return Math.max(60, Math.min(140, p.getInt(key, 100))); }
+    static boolean original(SharedPreferences p) { return mode(p) == 0 && size(p, "calendarSize") == 100 && size(p, "clockSize") == 100; }
+
+    @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, android.os.Bundle options) {
+        super.onAppWidgetOptionsChanged(c, m, id, options);
+        m.updateAppWidget(id, buildForOptions(c, options));
+    }
+
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         updateAll(c);
         scheduleMidnight(c);
@@ -88,12 +98,38 @@ public class ClockWidget extends AppWidgetProvider {
     static void updateAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, ClockWidget.class));
-        for (int id : ids) m.updateAppWidget(id, build(c));
+        for (int id : ids) m.updateAppWidget(id, buildForOptions(c, m.getAppWidgetOptions(id)));
+    }
+
+    static RemoteViews buildForOptions(Context c, android.os.Bundle opts) {
+        SharedPreferences p = c.getSharedPreferences(P, Context.MODE_PRIVATE);
+        if (original(p)) return build(c);
+        java.util.ArrayList<android.util.SizeF> sizes = opts.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
+        if (sizes != null && !sizes.isEmpty() && sizes.size() <= 16) {
+            java.util.Map<android.util.SizeF, RemoteViews> variants = new java.util.LinkedHashMap<>();
+            for (android.util.SizeF s : sizes) {
+                if (s != null && s.getWidth() > 0 && s.getHeight() > 0)
+                    variants.put(s, build(c, s.getWidth(), s.getHeight()));
+            }
+            if (!variants.isEmpty()) return new RemoteViews(variants);
+        }
+        float pw = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300);
+        float ph = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 150);
+        float lw = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, (int) pw);
+        float lh = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, (int) ph);
+        return new RemoteViews(build(c, lw, lh), build(c, pw, ph));
     }
 
     static RemoteViews build(Context c) {
+        return build(c, c.getResources().getDisplayMetrics().widthPixels /
+                c.getResources().getDisplayMetrics().density - 24, 150);
+    }
+
+    static RemoteViews build(Context c, float width, float height) {
         SharedPreferences p = c.getSharedPreferences(P, Context.MODE_PRIVATE);
-        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
+        boolean sized = !original(p);
+        RemoteViews v = new RemoteViews(c.getPackageName(), sized ? R.layout.widget_sized : R.layout.widget);
+        if (sized) applySize(v, p, width, height);
 
         v.setInt(R.id.bg, "setImageAlpha", Math.round(alpha(p) * 255 / 100f));
         v.setTextColor(R.id.time, Pal.COLORS[time(p)]);
@@ -185,6 +221,7 @@ public class ClockWidget extends AppWidgetProvider {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         v.setOnClickPendingIntent(R.id.time, settings);
         v.setOnClickPendingIntent(R.id.upd, settings);
+        if (mode(p) == 1) v.setOnClickPendingIntent(R.id.date, settings);
 
         PendingIntent alarms = PendingIntent.getActivity(c, 11,
                 new Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -197,6 +234,43 @@ public class ClockWidget extends AppWidgetProvider {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         v.setOnClickPendingIntent(R.id.cal, calPi);
         return v;
+    }
+
+    static void applySize(RemoteViews v, SharedPreferences p, float width, float height) {
+        final int dp = android.util.TypedValue.COMPLEX_UNIT_DIP;
+        final int sp = android.util.TypedValue.COMPLEX_UNIT_SP;
+        int mode = mode(p);
+        float w = Math.max(40, width - 22), h = Math.max(40, height - 18);
+        float baseC = w * 1.6f / 2.6f, baseT = w / 2.6f;
+        float cs = size(p, "calendarSize") / 100f, ts = size(p, "clockSize") / 100f;
+        float cw = mode == 2 ? 0 : baseC * cs;
+        float tw = mode == 1 ? 0 : baseT * ts;
+        // Only use the available width; preserve the other panel's requested size
+        // whenever it fits. When both request more than fits, share the space.
+        if (cw + tw > w) {
+            float excess = cw + tw - w;
+            float growC = mode == 2 ? 0 : Math.max(0, cw - baseC);
+            float growT = mode == 1 ? 0 : Math.max(0, tw - baseT);
+            float grow = growC + growT;
+            if (grow > 0) {
+                cw -= Math.min(growC, excess * growC / grow);
+                tw -= Math.min(growT, excess * growT / grow);
+            }
+            if (cw + tw > w) { float f = w / (cw + tw); cw *= f; tw *= f; }
+        }
+        v.setViewVisibility(R.id.left, mode == 2 ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.right, mode == 1 ? View.GONE : View.VISIBLE);
+        v.setViewLayoutWidth(R.id.left, Math.max(1, (int) cw), dp);
+        v.setViewLayoutWidth(R.id.right, Math.max(1, (int) tw), dp);
+        v.setViewLayoutHeight(R.id.left, Math.min(h, h * cs), dp);
+        v.setViewLayoutHeight(R.id.right, Math.min(h, h * ts), dp);
+        float textC = Math.min(cs, Math.max(0.6f, cw / baseC));
+        float textT = Math.min(ts, Math.max(0.6f, tw / baseT));
+        v.setViewLayoutHeight(R.id.date_header, 30 * textC, dp);
+        v.setTextViewTextSize(R.id.date, sp, 22 * textC);
+        for (int id : HDR) v.setTextViewTextSize(id, sp, 11 * textC);
+        for (int id : CELLS) v.setTextViewTextSize(id, sp, 11 * textC);
+        v.setTextViewTextSize(R.id.time, sp, 24 * textT);
     }
 
     static boolean isLight(int col) {

@@ -132,6 +132,7 @@ public class SettingsActivity extends Activity {
         }
 
         if (!dialMode) {
+            widgetModeRows();
             colorRow("Дата", "date", null);
             colorRow("День недели", "wday", null);
             colorRow("Цифровые часы", "time", null);
@@ -233,6 +234,73 @@ public class SettingsActivity extends Activity {
         setContentView(sv);
     }
 
+    void widgetModeRows() {
+        root.addView(label("Вид виджета"));
+        android.widget.RadioGroup modes = new android.widget.RadioGroup(this);
+        modes.setOrientation(LinearLayout.VERTICAL);
+        String[] names = {"Календарь и часы", "Только календарь", "Только часы"};
+        int[] ids = new int[names.length];
+        for (int i = 0; i < names.length; i++) {
+            android.widget.RadioButton b = new android.widget.RadioButton(this);
+            ids[i] = View.generateViewId();
+            b.setId(ids[i]); b.setText(names[i]); b.setTextColor(Color.WHITE);
+            b.setTextSize(14);
+            b.setButtonTintList(android.content.res.ColorStateList.valueOf(0xFF66D17A));
+            modes.addView(b, new android.widget.RadioGroup.LayoutParams(-1, dp(36)));
+        }
+        root.addView(modes);
+        modes.check(ids[ClockWidget.mode(p)]);
+        LinearLayout calendar = sizeRow("Размер календаря", "calendarSize");
+        LinearLayout clock = sizeRow("Размер часов", "clockSize");
+        calendar.setVisibility(ClockWidget.mode(p) == 2 ? View.GONE : View.VISIBLE);
+        clock.setVisibility(ClockWidget.mode(p) == 1 ? View.GONE : View.VISIBLE);
+        modes.setOnCheckedChangeListener((g, checked) -> {
+            for (int i = 0; i < ids.length; i++) if (ids[i] == checked) {
+                p.edit().putInt("widgetMode", i).apply();
+                calendar.setVisibility(i == 2 ? View.GONE : View.VISIBLE);
+                clock.setVisibility(i == 1 ? View.GONE : View.VISIBLE);
+                refresh(); break;
+            }
+        });
+        Button reset = new Button(this);
+        reset.setText("Вернуть исходные размеры");
+        reset.setAllCaps(false); reset.setTextSize(14); reset.setTextColor(Color.WHITE);
+        reset.setBackground(Ui.round(this, 0xFF2A2E35, 18)); Ui.fit(reset);
+        reset.setOnClickListener(v -> {
+            p.edit().putInt("calendarSize", 100).putInt("clockSize", 100).apply();
+            ((SeekBar) calendar.getChildAt(1)).setProgress(8);
+            ((SeekBar) clock.getChildAt(1)).setProgress(8);
+            refresh();
+        });
+        root.addView(reset, new LinearLayout.LayoutParams(-1, dp(40)));
+        TextView note = label("100% — исходный размер. Если мало места, увеличьте область виджета.");
+        note.setTextSize(11); note.setTextColor(0xFF9A9A9A);
+        root.addView(note);
+    }
+
+    LinearLayout sizeRow(String name, String key) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        TextView caption = label(name + " " + ClockWidget.size(p, key) + "%");
+        row.addView(caption);
+        SeekBar slider = new SeekBar(this);
+        slider.setMax(16);
+        slider.setProgress((ClockWidget.size(p, key) - 60) / 5);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar s, int v, boolean user) {
+                int value = 60 + v * 5;
+                caption.setText(name + " " + value + "%");
+                p.edit().putInt(key, value).apply();
+                if (user) refreshPreview();
+            }
+            public void onStartTrackingTouch(SeekBar s) {}
+            public void onStopTrackingTouch(SeekBar s) { refresh(); }
+        });
+        row.addView(slider, new LinearLayout.LayoutParams(-1, dp(36)));
+        root.addView(row);
+        return row;
+    }
+
     void paintOpt(Button o, boolean sel) {
         o.setBackground(Ui.round(this, sel ? 0xFF66D17A : 0xFF2A2E35, 18));
         o.setTextColor(sel ? 0xFF08210E : 0xFFDDDDDD);
@@ -304,9 +372,16 @@ public class SettingsActivity extends Activity {
 
     void refresh() {
         ClockWidget.updateAll(this);
+        refreshPreview();
+    }
+
+    void refreshPreview() {
         preview.removeAllViews();
         try {
-            View v = ClockWidget.build(this).apply(this, preview);
+            float density = getResources().getDisplayMetrics().density;
+            float width = preview.getWidth() > 0 ? preview.getWidth() / density :
+                    getResources().getDisplayMetrics().widthPixels / density - 24;
+            View v = ClockWidget.build(this, width, 150).apply(this, preview);
             preview.addView(v);
         } catch (Exception ignored) {}
     }
