@@ -127,11 +127,27 @@ public class Updater {
         return vr;
     }
 
+    static void showManualInstall(Activity a, String message) {
+        if (a.isFinishing() || a.isDestroyed()) return;
+        new android.app.AlertDialog.Builder(a).setTitle("Установка обновления")
+                .setMessage(message)
+                .setPositiveButton("Открыть ссылку", (d, w) -> {
+                    try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(BASE + "vidzhet.apk"))); }
+                    catch (RuntimeException e) { Toast.makeText(a, "Браузер недоступен", Toast.LENGTH_LONG).show(); }
+                })
+                .setNegativeButton("Закрыть", null).show();
+    }
+
     // скачать и открыть установщик
     static void install(Activity a) {
         if (!a.getPackageManager().canRequestPackageInstalls()) {
             Toast.makeText(a, "Разрешите установку для «Часы-календарь» и нажмите «Обновить» ещё раз", Toast.LENGTH_LONG).show();
-            a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
+            try {
+                a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
+            } catch (RuntimeException e) {
+                android.util.Log.w("Updater", "Per-app installer settings unavailable", e);
+                showManualInstall(a, "Откройте настройки безопасности телефона и проверьте, разрешена ли установка приложений из выбранного источника.");
+            }
             return;
         }
         Toast.makeText(a, "Скачиваю обновление…", Toast.LENGTH_SHORT).show();
@@ -149,7 +165,13 @@ public class Updater {
                     Intent i = new Intent(Intent.ACTION_VIEW);
                     i.setDataAndType(FilesProvider.UPDATE, "application/vnd.android.package-archive");
                     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                    a.startActivity(i);
+                    i.setClipData(android.content.ClipData.newRawUri(FilesProvider.NAME, FilesProvider.UPDATE));
+                    try {
+                        a.startActivity(i);
+                    } catch (RuntimeException e) {
+                        android.util.Log.w("Updater", "Package installer unavailable", e);
+                        showManualInstall(a, "Не удалось открыть установщик. Проверьте разрешение на установку приложений из этого источника или скачайте APK через браузер.");
+                    }
                 });
             } catch (Exception e) {
                 ui.post(() -> Toast.makeText(a, "Не удалось скачать. Проверьте интернет", Toast.LENGTH_LONG).show());
