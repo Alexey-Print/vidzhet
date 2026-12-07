@@ -35,6 +35,7 @@ public class ClockWidget extends AppWidgetProvider {
     static int weekend(SharedPreferences p) { return p.getInt("weekend", 1); }
     static int second(SharedPreferences p)  { return p.getInt("second", 0); }
     static boolean showSec(SharedPreferences p) { return p.getBoolean("showSec", true); }
+    static boolean showCake(SharedPreferences p) { return p.getBoolean("showCake", true); }
     static int date(SharedPreferences p)    { return p.getInt("date", 10); }
     static int wday(SharedPreferences p)    { return p.getInt("wday", 11); }
     // вид циферблата: 0 — чёрточки, 1 — чёрточки и цифры, 2 — крупные цифры
@@ -103,7 +104,7 @@ public class ClockWidget extends AppWidgetProvider {
 
     static RemoteViews buildForOptions(Context c, android.os.Bundle opts) {
         SharedPreferences p = c.getSharedPreferences(P, Context.MODE_PRIVATE);
-        if (original(p)) return build(c);
+        if (original(p) && !showCake(p)) return build(c);
         java.util.ArrayList<android.util.SizeF> sizes = opts.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
         if (sizes != null && !sizes.isEmpty() && sizes.size() <= 4) {
             java.util.Map<android.util.SizeF, RemoteViews> variants = new java.util.LinkedHashMap<>();
@@ -130,6 +131,7 @@ public class ClockWidget extends AppWidgetProvider {
         boolean sized = !original(p);
         RemoteViews v = new RemoteViews(c.getPackageName(), sized ? R.layout.widget_sized : R.layout.widget);
         int dialDp = sized ? applySize(c, v, p, width, height) : 0;
+        if (!sized && showCake(p)) fitCakeCalendar(c, v, Math.max(40, width - 22) * 1.6f / 2.6f, 1f);
 
         v.setInt(R.id.bg, "setImageAlpha", Math.round(alpha(p) * 255 / 100f));
         v.setTextColor(R.id.time, Pal.COLORS[time(p)]);
@@ -176,6 +178,17 @@ public class ClockWidget extends AppWidgetProvider {
         int curY = cal.get(Calendar.YEAR), curM = cal.get(Calendar.MONTH) + 1;
         java.util.List<Birthdays.B> allB = Birthdays.load(c);
         java.util.List<Birthdays.B> todayB = Birthdays.on(allB, curY, curM, todayDay);
+        boolean cake = showCake(p);
+        int widgetMode = mode(p);
+        boolean cakeToday = !todayB.isEmpty();
+        int cakeRes = cakeToday ? R.drawable.ic_cake_notify : R.drawable.ic_cake_gray;
+        v.setViewVisibility(R.id.cake_calendar, cake && widgetMode != 2 ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.cake_clock, cake && widgetMode == 2 ? View.VISIBLE : View.GONE);
+        for (int id : new int[]{R.id.cake_calendar, R.id.cake_clock}) {
+            v.setImageViewResource(id, cakeRes);
+            v.setContentDescription(id, cakeToday ? "Дни рождения: сегодня " + todayB.size() : "Дни рождения: сегодня нет");
+        }
+        v.setTextViewCompoundDrawables(R.id.bday, cake ? 0 : R.drawable.ic_cake, 0, 0, 0);
         boolean upd = Updater.hasUpdate(c);
         v.setViewVisibility(R.id.upd, View.GONE);
         if (todayB.isEmpty()) {
@@ -241,6 +254,12 @@ public class ClockWidget extends AppWidgetProvider {
                 new Intent(c, CalendarActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         v.setOnClickPendingIntent(R.id.cal, calPi);
+        PendingIntent birthdays = PendingIntent.getActivity(c, 13,
+                new Intent(c, BirthdaysActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        v.setOnClickPendingIntent(R.id.cake_calendar, birthdays);
+        v.setOnClickPendingIntent(R.id.cake_clock, birthdays);
+        v.setOnClickPendingIntent(R.id.bday, birthdays);
         return v;
     }
 
@@ -297,7 +316,48 @@ public class ClockWidget extends AppWidgetProvider {
         for (int id : HDR) v.setTextViewTextSize(id, sp, 11 * textC);
         for (int id : CELLS) v.setTextViewTextSize(id, sp, 11 * textC);
         v.setTextViewTextSize(R.id.time, sp, 24 * textT);
+        if (showCake(p)) {
+            if (mode != 2) fitCakeCalendar(c, v, cw, textC);
+            if (mode == 2) fitCakeClock(c, v, tw, textT);
+        }
         return mode == 1 || ts == 1f ? 0 : Math.max(8, Math.round(baseDial * textT));
+    }
+
+    // Reserve room only in the header; the calendar grid and analog dial stay unchanged.
+    static float fitText(Context c, String text, float desiredSp, float availableDp, boolean bold) {
+        android.graphics.Paint paint = new android.graphics.Paint();
+        paint.setTypeface(bold ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
+        float density = c.getResources().getDisplayMetrics().density;
+        paint.setTextSize(android.util.TypedValue.applyDimension(
+                android.util.TypedValue.COMPLEX_UNIT_SP, desiredSp, c.getResources().getDisplayMetrics()));
+        float measured = paint.measureText(text);
+        return Math.max(6f, Math.min(desiredSp, desiredSp * Math.max(1f, availableDp * density) / Math.max(1f, measured)));
+    }
+
+    static void fitCakeCalendar(Context c, RemoteViews v, float panelWidth, float scale) {
+        final int dp = android.util.TypedValue.COMPLEX_UNIT_DIP, sp = android.util.TypedValue.COMPLEX_UNIT_SP;
+        float iconWidth = Math.max(12f, Math.min(20f, 20f * scale));
+        v.setViewLayoutWidth(R.id.cake_calendar, iconWidth, dp);
+        v.setViewLayoutHeight(R.id.cake_calendar, Math.min(24f, 24f * scale), dp);
+        java.util.Date now = new java.util.Date();
+        java.util.Locale locale = java.util.Locale.getDefault();
+        String date = new java.text.SimpleDateFormat("d MMMM", locale).format(now);
+        String weekday = new java.text.SimpleDateFormat("EEEE", locale).format(now);
+        android.graphics.Paint paint = new android.graphics.Paint();
+        paint.setTextSize(android.util.TypedValue.applyDimension(sp, 10f, c.getResources().getDisplayMetrics()));
+        float weekdayDp = paint.measureText(weekday) / c.getResources().getDisplayMetrics().density;
+        float reserve = Math.min(panelWidth * 0.48f, Math.max(28f, weekdayDp)) + 8f + iconWidth + 2f;
+        v.setTextViewTextSize(R.id.date, sp, fitText(c, date, 22f * scale, panelWidth - reserve, true));
+    }
+
+    static void fitCakeClock(Context c, RemoteViews v, float panelWidth, float scale) {
+        final int dp = android.util.TypedValue.COMPLEX_UNIT_DIP, sp = android.util.TypedValue.COMPLEX_UNIT_SP;
+        float iconWidth = Math.max(12f, Math.min(22f, 22f * scale));
+        v.setViewLayoutWidth(R.id.cake_clock, iconWidth, dp);
+        v.setViewLayoutHeight(R.id.cake_clock, Math.min(24f, 24f * scale), dp);
+        float density = c.getResources().getDisplayMetrics().density;
+        v.setViewPadding(R.id.time, 0, 0, Math.round(3f * density), Math.round(2f * density));
+        v.setTextViewTextSize(R.id.time, sp, fitText(c, "00:00", 24f * scale, panelWidth - iconWidth - 3f, true));
     }
 
     static boolean isLight(int col) {
