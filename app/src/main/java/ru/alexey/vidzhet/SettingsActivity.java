@@ -135,6 +135,19 @@ public class SettingsActivity extends Activity {
         if (!dialMode) {
             root = section(main, "Вид и размеры виджета");
             widgetModeRows();
+            Switch cake = new Switch(this);
+            cake.setText("Показывать тортик (дни рождения)");
+            cake.setTextSize(14);
+            cake.setTextColor(Color.WHITE);
+            cake.setChecked(ClockWidget.showCake(p));
+            int[][] cakeStates = {{android.R.attr.state_checked}, {}};
+            cake.setThumbTintList(new android.content.res.ColorStateList(cakeStates, new int[]{0xFF66D17A, 0xFFBDBDBD}));
+            cake.setTrackTintList(new android.content.res.ColorStateList(cakeStates, new int[]{0xFF2E6B3A, 0xFF555555}));
+            cake.setOnCheckedChangeListener((v, on) -> {
+                p.edit().putBoolean("showCake", on).apply();
+                refresh();
+            });
+            root.addView(cake, new LinearLayout.LayoutParams(-1, dp(44)));
             root = section(main, "Оформление календаря");
             colorRow("Дата", "date", null);
             colorRow("День недели", "wday", null);
@@ -213,7 +226,7 @@ public class SettingsActivity extends Activity {
         TextView hint = new TextView(this);
         String ver = "";
         try { ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) {}
-        hint.setText("Цифровое время — настройки, календарь — большой календарь, стрелки — будильник.");
+        hint.setText("Цифровое время — настройки, календарь — большой календарь, стрелки — будильник, тортик — дни рождения.");
         hint.setTextColor(0xFF9A9A9A);
         hint.setTextSize(11);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
