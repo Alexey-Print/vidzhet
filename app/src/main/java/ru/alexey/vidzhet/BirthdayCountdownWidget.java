@@ -7,6 +7,8 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.util.TypedValue;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -19,6 +21,13 @@ import java.util.List;
 public class BirthdayCountdownWidget extends AppWidgetProvider {
     static final String MIDNIGHT = "ru.alexey.vidzhet.BIRTHDAY_COUNTDOWN_MIDNIGHT";
 
+    static SharedPreferences prefs(Context c) { return c.getSharedPreferences(ClockWidget.P, Context.MODE_PRIVATE); }
+    static boolean inline(SharedPreferences p) { return p.getBoolean("inlineBirthday", false); }
+    static boolean seconds(SharedPreferences p) { return p.getBoolean("birthdaySeconds", true); }
+    static int color(SharedPreferences p) { return p.getInt("birthdayTimerColor", 0xFFFFD56D); }
+    static int size(SharedPreferences p) { return Math.max(80, Math.min(120, p.getInt("birthdayTimerSize", 100))); }
+    static int opacity(SharedPreferences p) { return Math.max(0, Math.min(100, p.getInt("birthdayBgOpacity", 100))); }
+
     static int[] ids(Context c) {
         return AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, BirthdayCountdownWidget.class));
     }
@@ -30,8 +39,14 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
 
     static void refreshAll(Context c) {
         int[] ids = ids(c);
-        if (ids.length == 0) return;
         AppWidgetManager m = AppWidgetManager.getInstance(c);
+        boolean hasInline = inline(prefs(c)) && ClockWidget.mode(prefs(c)) != 1 &&
+                m.getAppWidgetIds(new ComponentName(c, ClockWidget.class)).length > 0;
+        if (ids.length == 0 && !hasInline) {
+            AlarmManager a = c.getSystemService(AlarmManager.class);
+            if (a != null) a.cancel(midnightIntent(c));
+            return;
+        }
         for (int id : ids) m.updateAppWidget(id, build(c));
         schedule(c);
     }
@@ -43,13 +58,14 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
         String a = i.getAction();
         if (MIDNIGHT.equals(a) || Intent.ACTION_DATE_CHANGED.equals(a)
                 || Intent.ACTION_TIME_CHANGED.equals(a) || Intent.ACTION_TIMEZONE_CHANGED.equals(a)
-                || Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a))
-            refreshAll(c);
+                || Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) {
+            if (inline(prefs(c))) ClockWidget.updateAll(c);
+            else refreshAll(c);
+        }
     }
 
     @Override public void onDisabled(Context c) {
-        AlarmManager a = c.getSystemService(AlarmManager.class);
-        if (a != null) a.cancel(midnightIntent(c));
+        refreshAll(c);
     }
 
     static long nextMidnight() {
@@ -59,44 +75,92 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
 
     static void schedule(Context c) {
         AlarmManager a = c.getSystemService(AlarmManager.class);
-        if (a != null) a.setAndAllowWhileIdle(AlarmManager.RTC, nextMidnight() + 1000L, midnightIntent(c));
+        if (a == null) return;
+        long now = System.currentTimeMillis();
+        long next = nextMidnight() + 1000L;
+        if (!seconds(prefs(c))) {
+            // Minute mode uses infrequent updates, never a second-by-second background service.
+            next = Math.min(next, (now / 60000L + 1L) * 60000L + 250L);
+            a.set(AlarmManager.RTC, next, midnightIntent(c));
+        } else a.setAndAllowWhileIdle(AlarmManager.RTC, next, midnightIntent(c));
+    }
+
+    static class Event {
+        String name, date;
+        long days, remaining;
+    }
+
+    static Event nearest(List<Birthdays.B> all) {
+        if (all.isEmpty()) return null;
+        Birthdays.B best = null;
+        Calendar next = null;
+        for (Birthdays.B b : all) {
+            Calendar date = Birthdays.next(b);
+            if (next == null || date.before(next)) { next = date; best = b; }
+        }
+        LocalDate target = LocalDate.of(next.get(Calendar.YEAR), next.get(Calendar.MONTH) + 1, next.get(Calendar.DAY_OF_MONTH));
+        Event e = new Event();
+        e.days = Math.max(0, ChronoUnit.DAYS.between(LocalDate.now(), target));
+        e.remaining = Math.max(0, nextMidnight() - System.currentTimeMillis());
+        int count = 0;
+        for (Birthdays.B b : all) {
+            Calendar d = Birthdays.next(b);
+            if (d.get(Calendar.YEAR) == next.get(Calendar.YEAR) && d.get(Calendar.DAY_OF_YEAR) == next.get(Calendar.DAY_OF_YEAR)) count++;
+        }
+        e.name = Birthdays.shortName(best) + (count > 1 ? " +" + (count - 1) : "");
+        e.date = target.getDayOfMonth() + " " + Birthdays.MONTHS_G[target.getMonthValue() - 1];
+        return e;
+    }
+
+    static String prefix(Event e) { return e.days > 1 ? (e.days - 1) + " д. " : ""; }
+
+    static String minuteText(Event e) {
+        long minutes = (e.remaining + 59999L) / 60000L;
+        return prefix(e) + String.format(java.util.Locale.ROOT, "%02d:%02d", minutes / 60L, minutes % 60L);
+    }
+
+    static void bindTimer(RemoteViews v, SharedPreferences p, Event e, int timer, int status, String todayText) {
+        v.setTextColor(timer, color(p));
+        v.setTextColor(status, color(p));
+        v.setChronometer(timer, SystemClock.elapsedRealtime(), null, false);
+        boolean live = e != null && e.days > 0 && seconds(p);
+        v.setViewVisibility(timer, live ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(status, live ? View.GONE : View.VISIBLE);
+        if (live) {
+            v.setChronometerCountDown(timer, true);
+            v.setChronometer(timer, SystemClock.elapsedRealtime() + e.remaining, prefix(e) + "%s", true);
+        } else {
+            v.setTextViewText(status, e == null ? "Добавить" : e.days == 0 ? todayText : minuteText(e));
+        }
+    }
+
+    static void bindInline(Context c, RemoteViews v, SharedPreferences p, List<Birthdays.B> all, float height) {
+        Event e = inline(p) && ClockWidget.mode(p) != 1 && height >= 110 ? nearest(all) : null;
+        v.setViewVisibility(R.id.inline_birthday, e == null ? View.GONE : View.VISIBLE);
+        if (e == null) {
+            v.setChronometer(R.id.inline_timer, SystemClock.elapsedRealtime(), null, false);
+            return;
+        }
+        v.setTextViewText(R.id.inline_name, e.name);
+        bindTimer(v, p, e, R.id.inline_timer, R.id.inline_status, "Сегодня!");
+        v.setOnClickPendingIntent(R.id.inline_birthday, BirthdayIconWidget.open(c));
     }
 
     static RemoteViews build(Context c) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.birthday_countdown);
+        SharedPreferences p = prefs(c);
         v.setOnClickPendingIntent(R.id.birthday_countdown_root, BirthdayIconWidget.open(c));
-        List<Birthdays.B> all = Birthdays.sorted(c);
-        v.setViewVisibility(R.id.birthday_time_row, View.GONE);
-        v.setViewVisibility(R.id.birthday_status, View.VISIBLE);
-        v.setChronometer(R.id.birthday_timer, SystemClock.elapsedRealtime(), null, false);
-        if (all.isEmpty()) {
-            v.setTextViewText(R.id.birthday_name, "Дни рождения");
-            v.setTextViewText(R.id.birthday_date, "Список пока пуст");
-            v.setTextViewText(R.id.birthday_status, "Добавить");
-            return v;
-        }
-        Birthdays.B b = all.get(0);
-        Calendar next = Birthdays.next(b);
-        LocalDate target = LocalDate.of(next.get(Calendar.YEAR), next.get(Calendar.MONTH) + 1, next.get(Calendar.DAY_OF_MONTH));
-        long d = Math.max(0, ChronoUnit.DAYS.between(LocalDate.now(), target));
-        int count = 0;
-        for (Birthdays.B person : all) {
-            Calendar date = Birthdays.next(person);
-            if (date.get(Calendar.YEAR) == next.get(Calendar.YEAR)
-                    && date.get(Calendar.DAY_OF_YEAR) == next.get(Calendar.DAY_OF_YEAR)) count++;
-        }
-        v.setTextViewText(R.id.birthday_name, Birthdays.shortName(b) + (count > 1 ? " +" + (count - 1) : ""));
-        v.setTextViewText(R.id.birthday_date, target.getDayOfMonth() + " " + Birthdays.MONTHS_G[target.getMonthValue() - 1]);
-        if (d == 0) {
-            v.setTextViewText(R.id.birthday_status, "Сегодня день рождения!");
-        } else {
-            v.setViewVisibility(R.id.birthday_status, View.GONE);
-            v.setViewVisibility(R.id.birthday_time_row, View.VISIBLE);
-            v.setTextViewText(R.id.birthday_days, (d - 1) + " д.");
-            long remaining = Math.max(0, nextMidnight() - System.currentTimeMillis());
-            v.setChronometerCountDown(R.id.birthday_timer, true);
-            v.setChronometer(R.id.birthday_timer, SystemClock.elapsedRealtime() + remaining, null, true);
-        }
+        v.setInt(R.id.birthday_background, "setImageAlpha", Math.round(opacity(p) * 2.55f));
+        float scale = size(p) / 100f;
+        v.setViewLayoutWidth(R.id.birthday_art, 44f * scale, TypedValue.COMPLEX_UNIT_DIP);
+        v.setTextViewTextSize(R.id.birthday_name, TypedValue.COMPLEX_UNIT_SP, 16f * scale);
+        v.setTextViewTextSize(R.id.birthday_date, TypedValue.COMPLEX_UNIT_SP, 12f * scale);
+        v.setTextViewTextSize(R.id.birthday_status, TypedValue.COMPLEX_UNIT_SP, 14f * scale);
+        v.setTextViewTextSize(R.id.birthday_timer, TypedValue.COMPLEX_UNIT_SP, 16f * scale);
+        Event e = nearest(Birthdays.load(c));
+        v.setTextViewText(R.id.birthday_name, e == null ? "Дни рождения" : e.name);
+        v.setTextViewText(R.id.birthday_date, e == null ? "Список пока пуст" : e.date);
+        bindTimer(v, p, e, R.id.birthday_timer, R.id.birthday_status, "Сегодня день рождения!");
         return v;
     }
 }
