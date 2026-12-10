@@ -184,20 +184,33 @@ public class CompatSmoke extends Instrumentation {
             } finally { runOnMainSync(activity::finish); }
             for (int mode : new int[]{0,2}) {
                 for (boolean seconds : new boolean[]{true,false}) {
+                    // A real launcher sends its PendingIntent from a visible activity.
+                    // Android 14 blocks an unattached test's background activity starts.
+                    Activity host = startActivitySync(new android.content.Intent(getTargetContext(), SettingsActivity.class)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                    waitForIdleSync();
                     android.app.Instrumentation.ActivityMonitor monitor = addMonitor(SettingsActivity.class.getName(), null, false);
                     try {
+                        final View[] click = new View[1];
                         runOnMainSync(() -> {
-                            Context ctx = getTargetContext();
+                            Context ctx = host;
                             ctx.getSharedPreferences(ClockWidget.P, Context.MODE_PRIVATE).edit()
                                 .putInt("widgetMode", mode).putBoolean("showSec", seconds).commit();
-                            View widget = ClockWidget.build(ctx, 300, 150).apply(ctx, new FrameLayout(ctx));
-                            View clock = widget.findViewById(seconds && android.os.Build.VERSION.SDK_INT >= 31 ? R.id.analog : R.id.analog_nosec);
-                            require(clock != null && clock.getVisibility() == View.VISIBLE && clock.performClick(), "Visible analog click bound");
+                            FrameLayout frame = new FrameLayout(ctx);
+                            View widget = ClockWidget.build(ctx, 300, 150).apply(ctx, frame);
+                            frame.addView(widget);
+                            host.setContentView(frame);
+                            click[0] = widget.findViewById(seconds && android.os.Build.VERSION.SDK_INT >= 31 ? R.id.analog : R.id.analog_nosec);
                         });
-                        Activity opened = waitForMonitorWithTimeout(monitor, 5000);
-                        require(opened instanceof SettingsActivity, "Analog click opens settings");
+                        waitForIdleSync();
+                        runOnMainSync(() -> require(click[0] != null && click[0].isShown() && click[0].performClick(), "Visible attached analog click"));
+                        Activity opened = waitForMonitorWithTimeout(monitor, 10000);
+                        require(opened instanceof SettingsActivity && opened != host, "Analog click opens settings: mode="+mode+" seconds="+seconds);
                         runOnMainSync(opened::finish);
-                    } finally { removeMonitor(monitor); }
+                    } finally {
+                        removeMonitor(monitor);
+                        runOnMainSync(host::finish);
+                    }
                 }
             }
             result.putString("stream", "PASS: widget modes, countdown, saved birthday and version check; all sections collapsed, open and close; launcher icon loads; compact hosts and large fonts; home button present; no alarm button; widget label; analog opens settings");
