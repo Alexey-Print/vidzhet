@@ -16,6 +16,18 @@ public class CompatSmoke extends Instrumentation {
     static void require(boolean value, String message) {
         if (!value) throw new AssertionError(message);
     }
+    static android.widget.Button findHeader(View v, String title) {
+        if (v instanceof android.widget.Button && ((android.widget.Button)v).getText().toString().startsWith(title))
+            return (android.widget.Button)v;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup)v;
+            for (int i=0;i<g.getChildCount();i++) {
+                android.widget.Button found = findHeader(g.getChildAt(i),title);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
@@ -103,7 +115,28 @@ public class CompatSmoke extends Instrumentation {
                 require(restored.findViewById(R.id.bg).getVisibility() == View.VISIBLE, "Restore background");
                 require(Updater.current(c)>0, "Version detection");
             });
-            result.putString("stream", "PASS: widget modes, countdown, saved birthday and version check");
+            android.content.Intent intent = new android.content.Intent(getTargetContext(), SettingsActivity.class);
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            Activity activity = startActivitySync(intent);
+            try {
+                runOnMainSync(() -> {
+                    View root = activity.findViewById(android.R.id.content);
+                    for (String title : new String[]{"Общий вид и размеры", "Оформление календаря", "Цифровые часы", "Стрелочные часы", "Фон и прозрачность"}) {
+                        android.widget.Button header = findHeader(root,title);
+                        require(header != null, "Section exists: "+title);
+                        android.view.ViewGroup parent = (android.view.ViewGroup)header.getParent();
+                        View body = parent.getChildAt(parent.indexOfChild(header)+1);
+                        require(body.getVisibility() == View.GONE && header.getText().toString().endsWith("▾"), "Initially collapsed: "+title);
+                        header.performClick();
+                        require(body.getVisibility() == View.VISIBLE, "Opens: "+title);
+                        header.performClick();
+                        require(body.getVisibility() == View.GONE, "Closes: "+title);
+                    }
+                    android.graphics.drawable.Drawable icon = activity.getApplicationInfo().loadIcon(activity.getPackageManager());
+                    require(icon != null, "Launcher icon loads");
+                });
+            } finally { runOnMainSync(activity::finish); }
+            result.putString("stream", "PASS: widget modes, countdown, saved birthday and version check; all sections collapsed, open and close; launcher icon loads");
             finish(Activity.RESULT_OK, result);
         } catch(Throwable t) {
             result.putString("stream", "FAIL: "+android.util.Log.getStackTraceString(t));

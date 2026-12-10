@@ -289,7 +289,7 @@ public class SettingsActivity extends Activity {
         setContentView(sv);
     }
 
-    // Общий вид открыт при входе; дополнительные разделы свёрнуты.
+    // Все разделы свёрнуты при входе; основной заголовок остаётся выделенным.
     LinearLayout section(LinearLayout parent, String title) {
         Button header = new Button(this);
         header.setAllCaps(false);
@@ -299,14 +299,14 @@ public class SettingsActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
         header.setPadding(dp(14), 0, dp(12), 0);
         header.setBackground(Ui.round(this, primary ? 0xFF244533 : 0xFF272B31, 14));
-        header.setText(title + (primary ? "  ▴" : "  ▾"));
+        header.setText(title + "  ▾");
         Ui.fit(header);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, dp(primary ? 44 : 36));
         hp.topMargin = dp(primary ? 6 : 5);
         parent.addView(header, hp);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setVisibility(primary ? View.VISIBLE : View.GONE);
+        body.setVisibility(View.GONE);
         body.setPadding(0, dp(4), 0, dp(4));
         parent.addView(body, new LinearLayout.LayoutParams(-1, -2));
         header.setOnClickListener(v -> {
