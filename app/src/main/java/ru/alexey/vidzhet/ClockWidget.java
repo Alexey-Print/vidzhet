@@ -14,7 +14,7 @@ import android.widget.RemoteViews;
 import java.util.Calendar;
 
 public class ClockWidget extends AppWidgetProvider {
-    static final String ACTION_MIDNIGHT = "ru.alexey.vidzhet.MIDNIGHT";
+    static final String ACTION_MIDNIGHT = "ru.alexey.vidzhet.store.MIDNIGHT";
     static final int[] CELLS = new int[42];
     static final int[] ROWS = {R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5};
     static final int[] HDR = {R.id.h0, R.id.h1, R.id.h2, R.id.h3, R.id.h4, R.id.h5, R.id.h6};
@@ -70,16 +70,7 @@ public class ClockWidget extends AppWidgetProvider {
             updateAll(c);
             scheduleMidnight(c);
             Reminders.schedule(c);
-            // обновления — раз в неделю (и при открытии настроек)
-            SharedPreferences up = c.getSharedPreferences(P, Context.MODE_PRIVATE);
-            long nowMs = System.currentTimeMillis();
-            boolean weekPassed = nowMs - up.getLong("lastCheck", 0) > 7L * 24 * 3600_000L;
-            if (weekPassed && (ACTION_MIDNIGHT.equals(a) || Intent.ACTION_BOOT_COMPLETED.equals(a))) {
-                up.edit().putLong("lastCheck", nowMs).apply();
-                final PendingResult pr = goAsync();
-                final Context app = c.getApplicationContext();
-                new Thread(() -> { try { if (Updater.check(app, true)) updateAll(app); } finally { pr.finish(); } }).start();
-            }
+
         }
     }
 

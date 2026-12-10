@@ -10,20 +10,17 @@ import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileNotFoundException;
 
-// Отдаёт файлы программы другим приложениям: сам APK (поделиться),
-// снимок камеры (пишется сразу внутрь программы) и скачанное обновление
+// Временный файл снимка камеры. APK и обновления не экспортируются.
 public class FilesProvider extends ContentProvider {
-    static final String AUTH = "ru.alexey.vidzhet.files";
+    static final String AUTH = "ru.alexey.vidzhet.store.files";
     static final String NAME = "Моё время.apk";
-    public static final Uri APK = Uri.parse("content://" + AUTH + "/apk/" + Uri.encode(NAME));
     public static final Uri CAM = Uri.parse("content://" + AUTH + "/cam/cam.jpg");
-    public static final Uri UPDATE = Uri.parse("content://" + AUTH + "/update/" + Uri.encode(NAME));
 
     File file(Uri u) {
         String k = u.getPathSegments().isEmpty() ? "" : u.getPathSegments().get(0);
         if ("cam".equals(k)) return new File(getContext().getCacheDir(), "cam.jpg");
-        if ("update".equals(k)) return new File(getContext().getCacheDir(), "update.apk");
-        return new File(getContext().getApplicationInfo().sourceDir);
+        if (!"cam".equals(k)) throw new IllegalArgumentException("Unsupported path");
+        return new File(getContext().getCacheDir(), "cam.jpg");
     }
 
     @Override public boolean onCreate() { return true; }

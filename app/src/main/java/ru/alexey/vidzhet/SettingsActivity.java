@@ -17,7 +17,6 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 public class SettingsActivity extends Activity {
-    static final String LINK = "https://github.com/Alexey-Print/vidzhet/releases/download/latest/vidzhet.apk";
     SharedPreferences p;
     FrameLayout preview;
     LinearLayout root;
@@ -92,11 +91,9 @@ public class SettingsActivity extends Activity {
         share.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF3A3F47));
         share.setOnClickListener(v -> {
             android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
-            i.setType("application/vnd.android.package-archive");
-            i.putExtra(android.content.Intent.EXTRA_STREAM, FilesProvider.APK);
-            i.setClipData(android.content.ClipData.newRawUri(FilesProvider.NAME, FilesProvider.APK));
-            i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(android.content.Intent.createChooser(i, "Отправить программу"));
+            i.setType("text/plain");
+            i.putExtra(android.content.Intent.EXTRA_TEXT, "Моё время — часы, календарь и дни рождения. Приложение для RuStore.");
+            startActivity(android.content.Intent.createChooser(i, "Поделиться приложением"));
         });
         LinearLayout btns = new LinearLayout(this);
         btns.setOrientation(LinearLayout.HORIZONTAL);
@@ -291,6 +288,23 @@ public class SettingsActivity extends Activity {
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(4);
         root.addView(vr, vp);
+        Button privacy = new Button(this);
+        privacy.setText("Политика конфиденциальности");
+        privacy.setAllCaps(false);
+        Ui.fit(privacy);
+        privacy.setOnClickListener(v -> {
+            try (java.io.InputStream in = getAssets().open("privacy-ru.txt")) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[2048];
+                int n;
+                while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+                new android.app.AlertDialog.Builder(this).setTitle("Конфиденциальность")
+                    .setMessage(out.toString("UTF-8")).setPositiveButton("Закрыть", null).show();
+            } catch (java.io.IOException e) {
+                Toast.makeText(this, "Не удалось открыть документ", Toast.LENGTH_SHORT).show();
+            }
+        });
+        root.addView(privacy, new LinearLayout.LayoutParams(-1, dp(44)));
         }
 
         android.widget.ScrollView sv = new android.widget.ScrollView(this);

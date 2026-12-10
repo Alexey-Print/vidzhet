@@ -19,7 +19,7 @@ import java.util.Calendar;
 import java.util.List;
 
 public class BirthdayCountdownWidget extends AppWidgetProvider {
-    static final String MIDNIGHT = "ru.alexey.vidzhet.BIRTHDAY_COUNTDOWN_MIDNIGHT";
+    static final String MIDNIGHT = "ru.alexey.vidzhet.store.BIRTHDAY_COUNTDOWN_MIDNIGHT";
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(ClockWidget.P, Context.MODE_PRIVATE); }
     static boolean inline(SharedPreferences p) { return p.getBoolean("inlineBirthday", false); }

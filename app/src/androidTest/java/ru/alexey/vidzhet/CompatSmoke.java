@@ -205,6 +205,17 @@ public class CompatSmoke extends Instrumentation {
                         require(body.getVisibility() == View.GONE, "Closes: "+title);
                     }
                     require(findHeader(root,"На рабочий стол") != null, "Home button present");
+                    require(findHeader(root,"Политика конфиденциальности") != null, "Privacy button present");
+                    require(!Updater.hasUpdate(activity), "No self update");
+                    try {
+                        android.content.pm.PackageInfo info = activity.getPackageManager().getPackageInfo(activity.getPackageName(), android.content.pm.PackageManager.GET_PERMISSIONS);
+                        java.util.List<String> perms = java.util.Arrays.asList(info.requestedPermissions);
+                        require(!perms.contains("android.permission.INTERNET") && !perms.contains("android.permission.REQUEST_INSTALL_PACKAGES"), "No internet or installer permissions");
+                        require(activity.getPackageManager().resolveContentProvider("ru.alexey.vidzhet.store.files", 0) != null, "Independent file provider");
+                        try (java.io.InputStream in = activity.getAssets().open("privacy-ru.txt")) {
+                            require(in.read() != -1, "Privacy document present");
+                        }
+                    } catch (Exception e) { throw new RuntimeException(e); }
                     require(findHeader(root,"Открыть будильник") == null, "Obsolete alarm button removed");
                     android.content.pm.ActivityInfo provider;
                     try {

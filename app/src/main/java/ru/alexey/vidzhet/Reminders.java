@@ -21,8 +21,8 @@ import java.util.Set;
 
 // Напоминания о днях рождения. Включены по умолчанию: за 3 дня, накануне и в сам день, в 9:00
 public class Reminders extends BroadcastReceiver {
-    static final String ACT_RUN = "ru.alexey.vidzhet.BD_RUN";
-    static final String ACT_SNOOZE = "ru.alexey.vidzhet.BD_SNOOZE";
+    static final String ACT_RUN = "ru.alexey.vidzhet.store.BD_RUN";
+    static final String ACT_SNOOZE = "ru.alexey.vidzhet.store.BD_SNOOZE";
     static final String CH = "birthdays";
     public static final int[] DAYS = {7, 3, 1, 0};
     public static final String[] DAY_NAMES = {"за неделю", "за 3 дня", "накануне", "в сам день"};
