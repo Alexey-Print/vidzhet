@@ -92,7 +92,7 @@ public class SettingsActivity extends Activity {
         share.setOnClickListener(v -> {
             android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
             i.setType("text/plain");
-            i.putExtra(android.content.Intent.EXTRA_TEXT, "Моё время — часы, календарь и дни рождения. Приложение для RuStore.");
+            i.putExtra(android.content.Intent.EXTRA_TEXT, "Моё время — часы, календарь и дни рождения. https://www.rustore.ru/catalog/app/ru.alexey.vidzhet.store");
             startActivity(android.content.Intent.createChooser(i, "Поделиться приложением"));
         });
         LinearLayout btns = new LinearLayout(this);

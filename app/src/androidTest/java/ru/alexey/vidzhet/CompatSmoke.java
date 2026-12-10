@@ -12,7 +12,8 @@ import java.util.Calendar;
 import java.util.Collections;
 
 public class CompatSmoke extends Instrumentation {
-    @Override public void onCreate(Bundle b) { super.onCreate(b); start(); }
+    private boolean showcase;
+    @Override public void onCreate(Bundle b) { super.onCreate(b); showcase = "true".equals(b.getString("showcase")); start(); }
     static void require(boolean value, String message) {
         if (!value) throw new AssertionError(message);
     }
@@ -29,6 +30,7 @@ public class CompatSmoke extends Instrumentation {
         return null;
     }
     @Override public void onStart() {
+        if (showcase) { StoreShowcase.run(this); return; }
         Bundle result = new Bundle();
         try {
             Context c = getTargetContext();

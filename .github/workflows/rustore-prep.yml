@@ -16,7 +16,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: GITHUB_RUN_NUMBER=52 gradle assembleDebug assembleDebugAndroidTest lintDebug --no-daemon
+      - run: MY_TIME_VERSION_CODE=52 gradle assembleRelease assembleDebug assembleDebugAndroidTest lintRelease lintDebug --no-daemon
       - name: Check candidate package and permissions
         run: |
           set -euo pipefail
@@ -24,6 +24,26 @@ jobs:
           "$TOOLS/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk | tee badging.txt
           grep -Fq "package: name='ru.alexey.vidzhet.store'" badging.txt
           ! grep -E "android.permission.(INTERNET|REQUEST_INSTALL_PACKAGES)" badging.txt
+      - name: Check unsigned release for owner signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          APK=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$TOOLS/aapt" dump badging "$APK" | tee release-badging.txt
+          grep -Fq "package: name='ru.alexey.vidzhet.store'" release-badging.txt
+          grep -Fq "versionCode='52'" release-badging.txt
+          grep -Fq "sdkVersion:'26'" release-badging.txt
+          ! grep -E "android.permission.(INTERNET|REQUEST_INSTALL_PACKAGES)" release-badging.txt
+          ! grep -q "application-debuggable" release-badging.txt
+          sha256sum "$APK" > release-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-unsigned-owner-signing
+          path: |
+            app/build/outputs/apk/release/app-release-unsigned.apk
+            release-badging.txt
+            release-sha256.txt
       - uses: actions/upload-artifact@v4
         with:
           name: debug-only-not-for-publication
@@ -65,6 +85,15 @@ jobs:
             sleep 3
             adb exec-out screencap -p > settings.png
             adb logcat -d -s AndroidRuntime:E > errors.txt
+            if [ ${{ matrix.api }} -eq 34 ]; then
+              adb shell am instrument -w -r -e showcase true ru.alexey.vidzhet.store.test/ru.alexey.vidzhet.CompatSmoke | tee showcase.txt
+              grep -q 'PASS: six real application screenshots' showcase.txt
+              grep -q 'INSTRUMENTATION_CODE: -1' showcase.txt
+              for f in 01-widget 02-widget 03-widget 04-birthdays 05-edit 06-card; do
+                adb exec-out run-as ru.alexey.vidzhet.store cat "files/store-$f.png" > "store-$f.png"
+                test -s "store-$f.png"
+              done
+            fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -73,3 +102,5 @@ jobs:
             smoke.txt
             settings.png
             errors.txt
+            store-*.png
+            showcase.txt

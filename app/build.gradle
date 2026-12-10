@@ -7,8 +7,8 @@ android {
         minSdk 26
         targetSdk 34
         testInstrumentationRunner 'ru.alexey.vidzhet.CompatSmoke'
-        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer)
-        versionName "1." + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+        versionCode((System.getenv('MY_TIME_VERSION_CODE') ?: '52') as Integer)
+        versionName "1." + (System.getenv('MY_TIME_VERSION_CODE') ?: '52')
     }
     // The store candidate never uses the historical public signing key.
     // Release signing is intentionally disabled until a protected key is configured.
