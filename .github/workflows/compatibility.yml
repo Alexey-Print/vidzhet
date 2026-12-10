@@ -85,6 +85,7 @@ jobs:
             adb install "$(find test-apks -name app-debug-androidTest.apk)"
             if [ ${{ matrix.api }} -ge 33 ]; then adb shell pm grant ru.alexey.vidzhet android.permission.POST_NOTIFICATIONS; fi
             adb shell am instrument -w -r ru.alexey.vidzhet.test/ru.alexey.vidzhet.CompatSmoke | tee smoke.txt
+            adb logcat -d -s AndroidRuntime:E | tail -40
             grep -q 'PASS: widget modes' smoke.txt
             grep -q 'INSTRUMENTATION_CODE: -1' smoke.txt
             if [ ${{ matrix.api }} -ge 33 ]; then adb shell pm grant ru.alexey.vidzhet android.permission.POST_NOTIFICATIONS; fi

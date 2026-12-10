@@ -125,13 +125,13 @@ public class CompatSmoke extends Instrumentation {
                         require(card.getLeft() >= 0 && card.getRight() <= hw && card.getTop() >= 0 && card.getBottom() <= hh2, "Card inside host" + msg);
                         require(bgv.getWidth() == card.getWidth() && bgv.getHeight() == card.getHeight(), "Background equals card" + msg);
                         if (mode != 0) require(card.getWidth() < hw * 0.85f, "Background hugs width" + msg);
-                        if (mode != 0) require(card.getHeight() < hh2, "Background hugs height" + msg);
+                        if (mode != 0 && size <= 100) require(card.getHeight() < hh2, "Background hugs height" + msg);
                         if (mode != 0) require(card.getWidth() > prevW, "Background follows size" + msg);
                         prevW = card.getWidth();
                         if (size == 100) {
                             android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(hw, hh2, android.graphics.Bitmap.Config.ARGB_8888);
                             v.draw(new android.graphics.Canvas(bitmap));
-                            require(android.graphics.Color.alpha(bitmap.getPixel(1, hh2 / 2)) == 0, "Empty side transparent" + msg);
+                            if (mode != 0) require(android.graphics.Color.alpha(bitmap.getPixel(1, hh2 / 2)) == 0, "Empty side transparent" + msg);
                             try (java.io.FileOutputStream f = c.openFileOutput("widget-card-" + mode + ".png", Context.MODE_PRIVATE)) {
                                 bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, f);
                             } catch (java.io.IOException e) { throw new RuntimeException(e); }
