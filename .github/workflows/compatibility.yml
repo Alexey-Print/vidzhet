@@ -1,7 +1,7 @@
 name: Проверка Android 8–14
 on:
   push:
-    branches: [my-time-1.50]
+    branches: [my-time-1.51]
   workflow_dispatch: {}
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build signed candidate and smoke test
-        run: GITHUB_RUN_NUMBER=50 gradle assembleRelease assembleDebug assembleDebugAndroidTest --no-daemon
+        run: GITHUB_RUN_NUMBER=51 gradle assembleRelease assembleDebug assembleDebugAndroidTest --no-daemon
       - name: Validate release SDK and signing certificate
         shell: bash
         run: |
@@ -28,17 +28,17 @@ jobs:
           "$TOOLS/aapt" dump badging "$APK" | tee badging.txt
           grep -q "sdkVersion:'26'" badging.txt
           grep -Fq "application-label:'Моё время'" badging.txt
-          grep -Fq "versionCode='50'" badging.txt
+          grep -Fq "versionCode='51'" badging.txt
           "$TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee candidate-signature.txt
           curl --fail --location --retry 2 https://github.com/Alexey-Print/vidzhet/releases/download/latest/vidzhet.apk -o previous.apk
           "$TOOLS/apksigner" verify --print-certs previous.apk | tee previous-signature.txt
           diff <(grep 'certificate SHA-256 digest:' previous-signature.txt) <(grep 'certificate SHA-256 digest:' candidate-signature.txt)
-          cp "$APK" My-Time-1.50-test.apk
+          cp "$APK" My-Time-1.51-test.apk
       - uses: actions/upload-artifact@v4
         with:
           name: compatibility-candidate-not-yet-approved
           path: |
-            My-Time-1.50-test.apk
+            My-Time-1.51-test.apk
             badging.txt
             candidate-signature.txt
             previous-signature.txt
@@ -47,11 +47,11 @@ jobs:
           name: smoke-apks
           path: |
             app/build/outputs/apk/debug/app-debug.apk
-            My-Time-1.50-test.apk
+            My-Time-1.51-test.apk
             previous.apk
             app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
       - name: Android lint
-        run: GITHUB_RUN_NUMBER=50 gradle lintRelease --no-daemon
+        run: GITHUB_RUN_NUMBER=51 gradle lintRelease --no-daemon
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -98,9 +98,9 @@ jobs:
             for m in 0 1 2; do adb exec-out run-as ru.alexey.vidzhet cat files/widget-card-$m.png > widget-card-$m.png; done
             adb uninstall ru.alexey.vidzhet.test
             adb uninstall ru.alexey.vidzhet
-            if [ ${{ matrix.api }} -ge 31 ]; then adb install "$(find test-apks -name previous.apk)"; adb install -r "$(find test-apks -name My-Time-1.50-test.apk)"; else adb install "$(find test-apks -name My-Time-1.50-test.apk)"; fi
+            if [ ${{ matrix.api }} -ge 31 ]; then adb install "$(find test-apks -name previous.apk)"; adb install -r "$(find test-apks -name My-Time-1.51-test.apk)"; else adb install "$(find test-apks -name My-Time-1.51-test.apk)"; fi
             adb shell dumpsys package ru.alexey.vidzhet > installed.txt
-            grep -q 'versionCode=50' installed.txt
+            grep -q 'versionCode=51' installed.txt
             if [ ${{ matrix.api }} -ge 33 ]; then adb shell pm grant ru.alexey.vidzhet android.permission.POST_NOTIFICATIONS; fi
             adb shell am start -W -n ru.alexey.vidzhet/.SettingsActivity
             sleep 3
@@ -131,10 +131,10 @@ jobs:
         with:
           name: smoke-android-34
           path: shots
-      - name: Push screenshots to branch ci-shots-1.50
+      - name: Push screenshots to branch ci-shots-1.51
         run: |
           cd shots
-          git init -q -b ci-shots-1.50
+          git init -q -b ci-shots-1.51
           git -c user.name=ci -c user.email=ci@local add *.png
           git -c user.name=ci -c user.email=ci@local commit -q -m "screenshots"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-shots-1.50
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-shots-1.51

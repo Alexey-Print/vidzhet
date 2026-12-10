@@ -103,7 +103,7 @@ public class Reminders extends BroadcastReceiver {
                 new Intent(c, BirthdayCardActivity.class).putExtra("id", b.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder nb = new Notification.Builder(c, CH)
-                .setSmallIcon(R.drawable.ic_cake_notify)
+                .setSmallIcon(R.drawable.life_launcher) // цветной значок программы (как у «Пробега»); старый ic_cake_notify оставлен в ресурсах
                 .setColor(accent)
                 .setLargeIcon(round(c, b, accent))
                 .setContentTitle(title)

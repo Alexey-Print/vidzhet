@@ -78,7 +78,7 @@ public class Updater {
                 new Intent(c, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(c, CH)
-                .setSmallIcon(R.drawable.ic_notify)
+                .setSmallIcon(R.drawable.life_launcher) // цветной значок программы
                 .setContentTitle("Моё время: есть обновление")
                 .setContentText("Нажмите, чтобы обновить")
                 .setContentIntent(pi)
