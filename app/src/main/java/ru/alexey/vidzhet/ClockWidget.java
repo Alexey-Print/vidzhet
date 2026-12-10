@@ -9,7 +9,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.drawable.Icon;
-import android.provider.AlarmClock;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.util.Calendar;
@@ -263,13 +262,9 @@ public class ClockWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.upd, settings);
         if (mode(p) == 1) v.setOnClickPendingIntent(R.id.date, settings);
 
-        PendingIntent alarms = PendingIntent.getActivity(c, 11,
-                new Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        // In clock-only mode a tap anywhere on the clock opens settings.
-        // Combined mode keeps its existing direct alarm shortcut.
-        v.setOnClickPendingIntent(R.id.analog, widgetMode == 2 ? settings : alarms);
-        v.setOnClickPendingIntent(R.id.analog_nosec, widgetMode == 2 ? settings : alarms);
+        // Both analog clock variants open the same settings as digital time.
+        v.setOnClickPendingIntent(R.id.analog, settings);
+        v.setOnClickPendingIntent(R.id.analog_nosec, settings);
 
         PendingIntent calPi = PendingIntent.getActivity(c, 12,
                 new Intent(c, CalendarActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK),

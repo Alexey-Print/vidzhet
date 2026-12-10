@@ -157,9 +157,9 @@ public class RemindersActivity extends Activity {
             } catch (Exception e) { openAppSettings(); }
         });
         if (strictBrand()) {
-            checkRow(false, null, "Автозапуск: включите для «Часы-календарь»", "Открыть", this::openAutostart);
+            checkRow(false, null, "Автозапуск: включите для «Моё время»", "Открыть", this::openAutostart);
             TextView h = new TextView(this);
-            h.setText("На " + android.os.Build.MANUFACTURER + " телефон сам «усыпляет» программы. В открывшемся окне найдите «Часы-календарь» и включите автозапуск. Если окно не то — в «О приложении» включите «Автозапуск» и в «Контроль активности» выберите «Нет ограничений».");
+            h.setText("На " + android.os.Build.MANUFACTURER + " телефон сам «усыпляет» программы. В открывшемся окне найдите «Моё время» и включите автозапуск. Если окно не то — в «О приложении» включите «Автозапуск» и в «Контроль активности» выберите «Нет ограничений».");
             h.setTextColor(0xFF9A9A9A);
             h.setTextSize(12);
             h.setPadding(dp(4), dp(4), dp(4), 0);

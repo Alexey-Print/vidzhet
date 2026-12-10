@@ -171,11 +171,36 @@ public class CompatSmoke extends Instrumentation {
                         require(body.getVisibility() == View.GONE, "Closes: "+title);
                     }
                     require(findHeader(root,"На рабочий стол") != null, "Home button present");
+                    require(findHeader(root,"Открыть будильник") == null, "Obsolete alarm button removed");
+                    android.content.pm.ActivityInfo provider;
+                    try {
+                        provider = activity.getPackageManager().getReceiverInfo(
+                            new android.content.ComponentName(activity, ClockWidget.class), 0);
+                    } catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new RuntimeException(e); }
+                    require("Моё время".contentEquals(provider.loadLabel(activity.getPackageManager())), "Updated widget label");
                     android.graphics.drawable.Drawable icon = activity.getApplicationInfo().loadIcon(activity.getPackageManager());
                     require(icon != null, "Launcher icon loads");
                 });
             } finally { runOnMainSync(activity::finish); }
-            result.putString("stream", "PASS: widget modes, countdown, saved birthday and version check; all sections collapsed, open and close; launcher icon loads; compact hosts and large fonts; home button present");
+            for (int mode : new int[]{0,2}) {
+                for (boolean seconds : new boolean[]{true,false}) {
+                    android.app.Instrumentation.ActivityMonitor monitor = addMonitor(SettingsActivity.class.getName(), null, false);
+                    try {
+                        runOnMainSync(() -> {
+                            Context ctx = getTargetContext();
+                            ctx.getSharedPreferences(ClockWidget.P, Context.MODE_PRIVATE).edit()
+                                .putInt("widgetMode", mode).putBoolean("sec", seconds).commit();
+                            View widget = ClockWidget.build(ctx, 300, 150).apply(ctx, new FrameLayout(ctx));
+                            View clock = widget.findViewById(seconds ? R.id.analog : R.id.analog_nosec);
+                            require(clock != null && clock.performClick(), "Analog click bound");
+                        });
+                        Activity opened = waitForMonitorWithTimeout(monitor, 5000);
+                        require(opened instanceof SettingsActivity, "Analog click opens settings");
+                        runOnMainSync(opened::finish);
+                    } finally { removeMonitor(monitor); }
+                }
+            }
+            result.putString("stream", "PASS: widget modes, countdown, saved birthday and version check; all sections collapsed, open and close; launcher icon loads; compact hosts and large fonts; home button present; no alarm button; widget label; analog opens settings");
             finish(Activity.RESULT_OK, result);
         } catch(Throwable t) {
             result.putString("stream", "FAIL: "+android.util.Log.getStackTraceString(t));
