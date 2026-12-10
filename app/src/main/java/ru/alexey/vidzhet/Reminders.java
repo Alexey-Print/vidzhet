@@ -90,20 +90,20 @@ public class Reminders extends BroadcastReceiver {
         String title, sub;
         String wd = BirthdayCardActivity.WD[Birthdays.next(b).get(Calendar.DAY_OF_WEEK) - 1];
         if (d == 0) {
-            title = "Сегодня день рождения у " + name + "!";
+            title = name + ": сегодня день рождения!";
             sub = age > 0 ? "Исполнилось " + age : "Не забудьте поздравить";
         } else if (d == 1) {
-            title = "Завтра день рождения у " + name;
+            title = name + ": день рождения завтра";
             sub = (age > 0 ? "Исполнится " + age + " · " : "") + "не забудьте поздравить";
         } else {
-            title = "Через " + d + " " + BirthdayCardActivity.days(d) + " день рождения у " + name;
+            title = name + ": день рождения через " + d + " " + BirthdayCardActivity.days(d);
             sub = (age > 0 ? "Исполнится " + age + " · " : "") + wd + ", " + b.day + " " + Birthdays.MONTHS_G[b.month - 1];
         }
         PendingIntent open = PendingIntent.getActivity(c, nid,
                 new Intent(c, BirthdayCardActivity.class).putExtra("id", b.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder nb = new Notification.Builder(c, CH)
-                .setSmallIcon(R.drawable.life_launcher) // цветной значок программы (как у «Пробега»); старый ic_cake_notify оставлен в ресурсах
+                .setSmallIcon(R.drawable.ic_cake_notify) // Android uses the alpha silhouette; the large icon retains the photo.
                 .setColor(accent)
                 .setLargeIcon(round(c, b, accent))
                 .setContentTitle(title)

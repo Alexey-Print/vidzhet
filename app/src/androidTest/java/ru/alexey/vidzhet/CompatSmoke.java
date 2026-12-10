@@ -101,6 +101,7 @@ public class CompatSmoke extends Instrumentation {
         java.util.List<Birthdays.B> people = Birthdays.load(c);
         require(people.size() == 1 && Birthdays.photo(c,people.get(0).id) != null, "Birthday and demo photo saved");
         Activity list = open(BirthdaysActivity.class);
+        android.os.SystemClock.sleep(2200);
         capture(c,"03-birthdays");
         close(list);
         SharedPreferences p = c.getSharedPreferences(ClockWidget.P, Context.MODE_PRIVATE);
@@ -115,6 +116,12 @@ public class CompatSmoke extends Instrumentation {
         opts.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,85);
         render(c,"birthday-countdown",BirthdayCountdownWidget.build(c,opts),300,85);
         render(c,"birthday-icon",new RemoteViews(c.getPackageName(),R.layout.birthday_icon),85,85);
+        for (int mode : new int[]{1,2}) {
+            p.edit().putInt("widgetMode",mode).commit();
+            Activity preview = open(SettingsActivity.class);
+            capture(c,"preview-"+mode);
+            close(preview);
+        }
         p.edit().putInt("widgetMode",0).commit();
         Activity settings = open(SettingsActivity.class);
         capture(c,"04-settings");
@@ -131,7 +138,11 @@ public class CompatSmoke extends Instrumentation {
             Reminders.post(c,person,3);
         });
         android.os.SystemClock.sleep(1000);
-        require(nm.getActiveNotifications().length > 0, "Actual reminder posted");
+        android.service.notification.StatusBarNotification[] active = nm.getActiveNotifications();
+        require(active.length == 1, "Actual reminder posted");
+        android.app.Notification actual = active[0].getNotification();
+        require("Марина: день рождения через 3 дня".contentEquals(actual.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)), "Natural Russian reminder title");
+        require(actual.getSmallIcon().getResId() == R.drawable.ic_cake_notify && actual.getLargeIcon() != null, "Notification silhouette and photo");
         shell("input keyevent KEYCODE_HOME");
         shell("cmd statusbar expand-notifications");
         capture(c,"06-notification-shade");
