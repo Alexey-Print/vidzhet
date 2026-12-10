@@ -328,6 +328,8 @@ public class ClockWidget extends AppWidgetProvider {
         float safeH = Math.max(25f, h - 8f);
         float textC = Math.min(cs, cw / Math.max(1f, baseC));
         float textT = Math.min(ts, tw / Math.max(1f, baseT));
+        float calHeader = 0f, calRow = 0f, timeHeader = 0f;
+        calCellSp = 11f;
         if (mode != 2) {
             float headerBudget = Math.min(30f, safeH * 0.30f);
             // Legacy layouts have a fixed 28dp birthday icon.
@@ -339,7 +341,10 @@ public class ClockWidget extends AppWidgetProvider {
             v.setTextViewTextSize(R.id.date, sp, 22f * textC);
             for (int id : HDR) v.setTextViewTextSize(id, sp, 11f * textC);
             for (int id : CELLS) v.setTextViewTextSize(id, sp, 11f * textC);
-            fitCalendarHeader(c, v, cw, textC, showCake(p));
+            calHeader = fitCalendarHeader(c, v, cw, textC, showCake(p));
+            calCellSp = 11f * textC;
+            float cellH = textHeightDp(c, calCellSp);
+            calRow = Math.max(cellH + 1f, Math.min(rowBudget, Math.max(cellH * 1.6f, 18f * Math.min(1f, textC))));
         }
         if (mode != 1) {
             float timeBudget = Math.min(30f, safeH * 0.30f);
@@ -347,12 +352,43 @@ public class ClockWidget extends AppWidgetProvider {
             textT = Math.max(0.05f, Math.min(textT,
                     fitTextSp(c, 24f, timeBudget - 3f, tw - cakeWidth - 13f, "88:88") / 24f));
             v.setTextViewTextSize(R.id.time, sp, 24f * textT);
-            if (mode == 2 && showCake(p)) fitCakeClock(c, v, tw, textT);
+            timeHeader = textHeightDp(c, 24f * textT) + 2f;
+            if (mode == 2 && showCake(p)) timeHeader = fitCakeClock(c, v, tw, textT);
         }
         // AnalogClock itself scales to its measured frame, leaving the header and countdown room.
         float inlineReserve = BirthdayCountdownWidget.inline(p) && mode != 1 ? Math.min(32f * fontScale, safeH * .30f) : 0f;
         float baseDial = Math.min(160f, Math.min(tw, Math.max(8f, safeH - Math.min(30f, safeH * .30f) - inlineReserve)));
-        return mode == 1 || ts == 1f ? 0 : Math.max(8, Math.round(baseDial * Math.min(1f, ts)));
+        int dialDp = mode == 1 || ts == 1f ? 0 : Math.max(8, Math.round(baseDial * Math.min(1f, ts)));
+        if (modern) fitCard(c, v, p, mode, cw, tw, height, calHeader, calRow, timeHeader, dialDp);
+        return dialDp;
+    }
+
+    // Чёрная подложка только вокруг часов/календаря, а не на всю ячейку рабочего стола.
+    // card в разметке имеет размер по содержимому; здесь задаются отступы и высота строк календаря,
+    // поэтому подложка меняется вместе с ползунками размеров. Если места меньше — строки сжимаются весами.
+    static void fitCard(Context c, RemoteViews v, SharedPreferences p, int mode, float cw, float tw, float height,
+                        float calHeader, float calRow, float timeHeader, int dialDp) {
+        float density = c.getResources().getDisplayMetrics().density;
+        int padStart = mode == 2 ? 8 : 14;
+        v.setViewPadding(R.id.content, Math.round(padStart * density), Math.round(10 * density),
+                Math.round(8 * density), Math.round(8 * density));
+        if (mode != 2 && calRow > 0f) {
+            float cellH = (float) Math.ceil(textHeightDp(c, calCellSp) * density) / density;
+            int pad = Math.max(0, Math.round((calRow - cellH) / 2f * density));
+            for (int id : HDR) v.setViewPadding(id, 0, pad, 0, pad);
+            for (int id : CELLS) v.setViewPadding(id, 0, pad, 0, pad);
+        }
+    }
+
+    static float calCellSp = 11f;
+
+    static float textHeightDp(Context c, float spSize) {
+        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+        paint.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, spSize, dm));
+        android.graphics.Paint.FontMetrics fm = paint.getFontMetrics();
+        return (fm.descent - fm.ascent) / dm.density;
     }
 
     // Use actual Android font metrics (including accessibility font scaling).
@@ -382,7 +418,7 @@ public class ClockWidget extends AppWidgetProvider {
         return paint.measureText(text) / c.getResources().getDisplayMetrics().density * 1.12f + 2f;
     }
 
-    static void fitCalendarHeader(Context c, RemoteViews v, float panelWidth, float scale, boolean cake) {
+    static float fitCalendarHeader(Context c, RemoteViews v, float panelWidth, float scale, boolean cake) {
         final int dp = android.util.TypedValue.COMPLEX_UNIT_DIP, sp = android.util.TypedValue.COMPLEX_UNIT_SP;
         float iconSide = Math.min(28f, Math.max(8f, 28f * scale));
         iconSide = android.os.Build.VERSION.SDK_INT >= 31 ? Math.min(iconSide, panelWidth * 0.26f) : 28f;
@@ -403,9 +439,12 @@ public class ClockWidget extends AppWidgetProvider {
         if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutWidth(R.id.date, Math.max(1f, dateWidth), dp);
         v.setTextViewTextSize(R.id.date, sp, dateSp);
         v.setTextViewTextSize(R.id.wday, sp, weekdaySp);
+        // Высота строки заголовка: дата, день недели/имя (до 16sp), значок торта.
+        return Math.max(Math.max(textHeightDp(c, dateSp), textHeightDp(c, Math.min(16f, Math.max(weekdaySp, dateSp))) + 1f),
+                cake ? iconSide + 1f : 0f);
     }
 
-    static void fitCakeClock(Context c, RemoteViews v, float panelWidth, float scale) {
+    static float fitCakeClock(Context c, RemoteViews v, float panelWidth, float scale) {
         final int dp = android.util.TypedValue.COMPLEX_UNIT_DIP, sp = android.util.TypedValue.COMPLEX_UNIT_SP;
         float iconSide = Math.min(28f, Math.max(18f, 28f * scale));
         iconSide = android.os.Build.VERSION.SDK_INT >= 31 ? Math.min(iconSide, panelWidth * 0.40f) : 28f;
@@ -417,6 +456,7 @@ public class ClockWidget extends AppWidgetProvider {
         float fit = Math.max(1f, desired * Math.min(1f,
                 Math.max(1f, panelWidth - iconSide - 5f) / textWidthDp(c, "88:88", desired)));
         v.setTextViewTextSize(R.id.time, sp, fit);
+        return Math.max(textHeightDp(c, fit) + 2f, iconSide);
     }
 
     static void bindBackground(RemoteViews v, int id, int opacity) {

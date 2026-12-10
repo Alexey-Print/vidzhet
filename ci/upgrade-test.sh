@@ -1,8 +1,8 @@
 #!/bin/bash
 # Проверка: данные, созданные в опубликованной 1.42, сохраняются после обновления на 1.49.
-# Аргументы: старый APK, новый APK, папка для результатов.
+# Аргументы: старый APK, новый APK, папка для результатов, ожидаемый versionCode нового (по умолчанию 49).
 set -euo pipefail
-OLD="$1"; NEW="$2"; OUT="$3"
+OLD="$1"; NEW="$2"; OUT="$3"; VER="${4:-49}"
 PKG=ru.alexey.vidzhet
 D=/data/data/$PKG
 mkdir -p "$OUT"
@@ -37,7 +37,7 @@ sh_ sha256sum $D/files/photos/1700000000001.jpg | cut -d' ' -f1 > "$OUT/before-p
 adb logcat -c
 adb install -r "$NEW"
 sh_ dumpsys package $PKG | grep versionCode | tee "$OUT/new-version.txt"
-grep -q 'versionCode=49' "$OUT/new-version.txt"
+grep -q "versionCode=$VER " "$OUT/new-version.txt"
 
 # Сразу после обновления файлы данных те же
 sh_ cat $D/shared_prefs/bdays.xml > "$OUT/after-install-bdays.xml"
@@ -61,4 +61,4 @@ for kv in 'name="time" value="2"' 'name="today" value="6"' 'name="alpha" value="
   grep -Fq "$kv" "$OUT/after-nastroiki.xml" || { echo "LOST: $kv"; exit 1; }
 done
 if grep -q 'FATAL' "$OUT/errors.txt"; then echo "CRASH"; cat "$OUT/errors.txt"; exit 1; fi
-echo "PASS: data kept after 1.42 -> 1.49" | tee "$OUT/result.txt"
+echo "PASS: data kept after update to $VER" | tee "$OUT/result.txt"

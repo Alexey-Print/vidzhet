@@ -110,6 +110,35 @@ public class CompatSmoke extends Instrumentation {
                     } catch (java.io.IOException e) { throw new RuntimeException(e); }
                     bitmap.recycle();
                 }
+                // 1.50: подложка только вокруг содержимого и меняется вместе с ползунками размеров.
+                p.edit().putInt("alpha", 100).putBoolean("inlineBirthday", true).commit();
+                int hw = Math.round(300 * density), hh2 = Math.round(180 * density);
+                for (int mode : new int[]{1, 2, 0}) {
+                    int prevW = -1;
+                    for (int size : new int[]{70, 100, 130}) {
+                        p.edit().putInt("widgetMode", mode).putInt("calendarSize", size).putInt("clockSize", size).commit();
+                        View v = ClockWidget.build(c, 300, 180).apply(c, new FrameLayout(c));
+                        v.measure(View.MeasureSpec.makeMeasureSpec(hw, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(hh2, View.MeasureSpec.EXACTLY));
+                        v.layout(0, 0, hw, hh2);
+                        View card = v.findViewById(R.id.card), bgv = v.findViewById(R.id.bg);
+                        String msg = " mode=" + mode + " size=" + size;
+                        require(card.getLeft() >= 0 && card.getRight() <= hw && card.getTop() >= 0 && card.getBottom() <= hh2, "Card inside host" + msg);
+                        require(bgv.getWidth() == card.getWidth() && bgv.getHeight() == card.getHeight(), "Background equals card" + msg);
+                        if (mode != 0) require(card.getWidth() < hw * 0.85f, "Background hugs width" + msg);
+                        if (mode != 0) require(card.getHeight() < hh2, "Background hugs height" + msg);
+                        if (mode != 0) require(card.getWidth() > prevW, "Background follows size" + msg);
+                        prevW = card.getWidth();
+                        if (size == 100) {
+                            android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(hw, hh2, android.graphics.Bitmap.Config.ARGB_8888);
+                            v.draw(new android.graphics.Canvas(bitmap));
+                            require(android.graphics.Color.alpha(bitmap.getPixel(1, hh2 / 2)) == 0, "Empty side transparent" + msg);
+                            try (java.io.FileOutputStream f = c.openFileOutput("widget-card-" + mode + ".png", Context.MODE_PRIVATE)) {
+                                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, f);
+                            } catch (java.io.IOException e) { throw new RuntimeException(e); }
+                            bitmap.recycle();
+                        }
+                    }
+                }
                 p.edit().putInt("alpha", 100).putInt("birthdayBgOpacity", 100).putInt("widgetMode", 0).commit();
                 View restored = ClockWidget.build(c,300,150).apply(c,new FrameLayout(c));
                 require(restored.findViewById(R.id.bg).getVisibility() == View.VISIBLE, "Restore background");
@@ -231,7 +260,7 @@ public class CompatSmoke extends Instrumentation {
                     }
                 }
             }
-            result.putString("stream", "PASS: widget modes, countdown, saved birthday and version check; all sections collapsed, open and close; launcher icon loads; compact hosts and large fonts; home button present; no alarm button; widget label; analog opens settings");
+            result.putString("stream", "PASS: widget modes, countdown, saved birthday and version check; all sections collapsed, open and close; launcher icon loads; compact hosts and large fonts; home button present; no alarm button; widget label; analog opens settings; background hugs content");
             finish(Activity.RESULT_OK, result);
         } catch(Throwable t) {
             result.putString("stream", "FAIL: "+android.util.Log.getStackTraceString(t));
