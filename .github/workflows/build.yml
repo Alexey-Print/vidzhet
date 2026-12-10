@@ -1,8 +1,12 @@
 name: Сборка APK
+# Публикация только вручную: номер версии задаётся явно и должен быть больше опубликованного (сейчас 49).
+# Раньше номер брался из счётчика запусков и мог оказаться меньше уже выданной версии.
 on:
-  push:
-    branches: [main]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Номер версии (versionCode), больше прежнего'
+        required: true
 permissions:
   contents: write
 jobs:
@@ -17,10 +21,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle assembleRelease --no-daemon
+      - run: GITHUB_RUN_NUMBER=${{ inputs.version }} gradle assembleRelease --no-daemon
       - run: |
           cp app/build/outputs/apk/release/app-release.apk vidzhet.apk
-          echo "$GITHUB_RUN_NUMBER" > version.txt
+          echo "${{ inputs.version }}" > version.txt
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
