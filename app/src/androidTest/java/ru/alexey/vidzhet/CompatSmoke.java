@@ -122,6 +122,11 @@ public class CompatSmoke extends Instrumentation {
                         v.layout(0, 0, hw, hh2);
                         View card = v.findViewById(R.id.card), bgv = v.findViewById(R.id.bg);
                         String msg = " mode=" + mode + " size=" + size;
+                        // Android 8–11 и исходный большой вид (оба блока, 100%) — прежние разметки без card.
+                        if (card == null) {
+                            require(android.os.Build.VERSION.SDK_INT < 31 || (mode == 0 && size == 100), "Card present" + msg);
+                            continue;
+                        }
                         require(card.getLeft() >= 0 && card.getRight() <= hw && card.getTop() >= 0 && card.getBottom() <= hh2, "Card inside host" + msg);
                         require(bgv.getWidth() == card.getWidth() && bgv.getHeight() == card.getHeight(), "Background equals card" + msg);
                         if (mode != 0) require(card.getWidth() < hw * 0.85f, "Background hugs width" + msg);
