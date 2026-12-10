@@ -189,10 +189,10 @@ public class CompatSmoke extends Instrumentation {
                         runOnMainSync(() -> {
                             Context ctx = getTargetContext();
                             ctx.getSharedPreferences(ClockWidget.P, Context.MODE_PRIVATE).edit()
-                                .putInt("widgetMode", mode).putBoolean("sec", seconds).commit();
+                                .putInt("widgetMode", mode).putBoolean("showSec", seconds).commit();
                             View widget = ClockWidget.build(ctx, 300, 150).apply(ctx, new FrameLayout(ctx));
-                            View clock = widget.findViewById(seconds ? R.id.analog : R.id.analog_nosec);
-                            require(clock != null && clock.performClick(), "Analog click bound");
+                            View clock = widget.findViewById(seconds && android.os.Build.VERSION.SDK_INT >= 31 ? R.id.analog : R.id.analog_nosec);
+                            require(clock != null && clock.getVisibility() == View.VISIBLE && clock.performClick(), "Visible analog click bound");
                         });
                         Activity opened = waitForMonitorWithTimeout(monitor, 5000);
                         require(opened instanceof SettingsActivity, "Analog click opens settings");
