@@ -151,10 +151,7 @@ public class RemindersActivity extends Activity {
         android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
         boolean batt = pm.isIgnoringBatteryOptimizations(getPackageName());
         checkRow(batt, "Экономия батареи не мешает", "Экономия батареи может усыпить", "Снять", () -> {
-            try {
-                startActivity(new android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        android.net.Uri.parse("package:" + getPackageName())));
-            } catch (Exception e) { openAppSettings(); }
+            openAppSettings();
         });
         if (strictBrand()) {
             checkRow(false, null, "Автозапуск: включите для «Моё время»", "Открыть", this::openAutostart);

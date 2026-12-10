@@ -13,7 +13,7 @@ import java.io.FileNotFoundException;
 // Отдаёт файлы программы другим приложениям: сам APK (поделиться),
 // снимок камеры (пишется сразу внутрь программы) и скачанное обновление
 public class FilesProvider extends ContentProvider {
-    static final String AUTH = "ru.alexey.vidzhet.files";
+    static final String AUTH = BuildConfig.APPLICATION_ID + ".files";
     static final String NAME = "Моё время.apk";
     public static final Uri APK = Uri.parse("content://" + AUTH + "/apk/" + Uri.encode(NAME));
     public static final Uri CAM = Uri.parse("content://" + AUTH + "/cam/cam.jpg");

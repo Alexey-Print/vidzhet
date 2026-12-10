@@ -17,7 +17,6 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 public class SettingsActivity extends Activity {
-    static final String LINK = "https://github.com/Alexey-Print/vidzhet/releases/download/latest/vidzhet.apk";
     SharedPreferences p;
     FrameLayout preview;
     LinearLayout root;
@@ -58,20 +57,6 @@ public class SettingsActivity extends Activity {
         });
         refresh();
 
-        updBtn = new Button(this);
-        updBtn.setText("Есть новая версия — обновить");
-        updBtn.setAllCaps(false);
-        updBtn.setTextSize(15);
-        updBtn.setTextColor(0xFF3A1D00);
-        updBtn.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFFF8A3D));
-        Ui.fit(updBtn);
-        updBtn.setOnClickListener(v -> Updater.install(this));
-        updBtn.setVisibility(!dialMode && Updater.hasUpdate(this) ? View.VISIBLE : View.GONE);
-        LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(-1, dp(44));
-        up.topMargin = dp(4);
-        root.addView(updBtn, up);
-
-
         // кнопки сразу под виджетом — всегда видны
         Button save = new Button(this);
         save.setText("Сохранить");
@@ -92,11 +77,9 @@ public class SettingsActivity extends Activity {
         share.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF3A3F47));
         share.setOnClickListener(v -> {
             android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
-            i.setType("application/vnd.android.package-archive");
-            i.putExtra(android.content.Intent.EXTRA_STREAM, FilesProvider.APK);
-            i.setClipData(android.content.ClipData.newRawUri(FilesProvider.NAME, FilesProvider.APK));
-            i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(android.content.Intent.createChooser(i, "Отправить программу"));
+            i.setType("text/plain");
+            i.putExtra(android.content.Intent.EXTRA_TEXT, "Моё время — часы, календарь и дни рождения. " + Updater.STORE_URL);
+            startActivity(android.content.Intent.createChooser(i, "Поделиться приложением"));
         });
         LinearLayout btns = new LinearLayout(this);
         btns.setOrientation(LinearLayout.HORIZONTAL);
@@ -291,6 +274,15 @@ public class SettingsActivity extends Activity {
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-1, -2);
         vp.topMargin = dp(4);
         root.addView(vr, vp);
+        Button privacy = new Button(this);
+        privacy.setText("Конфиденциальность");
+        privacy.setAllCaps(false);
+        Ui.fit(privacy);
+        privacy.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
+            .setTitle("Конфиденциальность")
+            .setMessage("Имена, даты рождения, фотографии и настройки хранятся на устройстве. Приложение не отправляет их разработчику. Android может включать данные в резервную копию согласно системным настройкам. Фото выбираются только по вашему действию. Поздравления передаются выбранному вами приложению только при отправке. Данные можно удалить в приложении или через настройки Android. Обновления предоставляются RuStore.")
+            .setPositiveButton("Понятно", null).show());
+        root.addView(privacy, new LinearLayout.LayoutParams(-1, dp(40)));
         }
 
         android.widget.ScrollView sv = new android.widget.ScrollView(this);

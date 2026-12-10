@@ -186,6 +186,13 @@ public class CompatSmoke extends Instrumentation {
                 }
                 p.edit().putInt("calendarSize",100).putInt("clockSize",100).putInt("widgetMode",0).commit();
                 require(Updater.current(c)>0, "Version detection");
+                require(!Updater.hasUpdate(c), "No GitHub updates");
+                require(c.getPackageName().equals("ru.alexey.vidzhet.store"), "Separate test package");
+                for (String permission : new String[]{"android.permission.INTERNET","android.permission.REQUEST_INSTALL_PACKAGES","android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"}) {
+                    require(c.checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED, "No permission: "+permission);
+                }
+                require(c.getPackageManager().resolveContentProvider(c.getPackageName()+".files",0)!=null, "Store camera provider");
+
             });
             android.content.Intent intent = new android.content.Intent(getTargetContext(), SettingsActivity.class);
             intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -205,6 +212,8 @@ public class CompatSmoke extends Instrumentation {
                         require(body.getVisibility() == View.GONE, "Closes: "+title);
                     }
                     require(findHeader(root,"На рабочий стол") != null, "Home button present");
+                    require(findHeader(root,"Конфиденциальность") != null, "Privacy notice present");
+                    require(findHeader(root,"Проверить обновления") == null, "No direct updater button");
                     require(findHeader(root,"Открыть будильник") == null, "Obsolete alarm button removed");
                     android.content.pm.ActivityInfo provider;
                     try {

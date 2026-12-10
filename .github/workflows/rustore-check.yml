@@ -1,0 +1,82 @@
+name: RuStore candidate checks (no publication)
+on:
+  push:
+    branches: [rustore-preparation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: GITHUB_RUN_NUMBER=52 gradle assembleDebug assembleDebugAndroidTest assembleRelease lintRelease --no-daemon
+      - name: Verify package and permissions
+        run: |
+          set -euo pipefail
+          TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          APK=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$TOOLS/aapt" dump badging "$APK" | tee badging.txt
+          "$TOOLS/aapt" dump permissions "$APK" | tee permissions.txt
+          grep -Fq "package: name='ru.alexey.vidzhet.store'" badging.txt
+          grep -Fq "versionCode='52'" badging.txt
+          ! grep -E 'INTERNET|REQUEST_INSTALL_PACKAGES|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS' permissions.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustore-test-only
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            badging.txt
+            permissions.txt
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 30, 34]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: rustore-test-only
+          path: test-apks
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install "$(find test-apks -name app-debug.apk)"
+            adb install "$(find test-apks -name app-debug-androidTest.apk)"
+            if [ ${{ matrix.api }} -ge 33 ]; then adb shell pm grant ru.alexey.vidzhet.store android.permission.POST_NOTIFICATIONS; fi
+            adb shell am instrument -w -r ru.alexey.vidzhet.store.test/ru.alexey.vidzhet.CompatSmoke | tee smoke.txt
+            grep -q 'PASS: widget modes' smoke.txt
+            grep -q 'INSTRUMENTATION_CODE: -1' smoke.txt
+            adb shell am start -n ru.alexey.vidzhet.store/ru.alexey.vidzhet.SettingsActivity
+            sleep 3
+            adb exec-out screencap -p > settings.png
+            adb exec-out run-as ru.alexey.vidzhet.store cat files/widget-mode-1.png > widget-mode-1.png
+            adb exec-out run-as ru.alexey.vidzhet.store cat files/widget-mode-2.png > widget-mode-2.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rustore-smoke-${{ matrix.api }}
+          path: |
+            smoke.txt
+            settings.png
+            widget-mode-1.png
+            widget-mode-2.png

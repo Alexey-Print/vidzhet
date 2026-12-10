@@ -3,23 +3,31 @@ android {
     namespace 'ru.alexey.vidzhet'
     compileSdk 34
     defaultConfig {
-        applicationId 'ru.alexey.vidzhet'
+        applicationId 'ru.alexey.vidzhet.store'
         minSdk 26
         targetSdk 34
         testInstrumentationRunner 'ru.alexey.vidzhet.CompatSmoke'
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer)
         versionName "1." + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
     }
+    buildFeatures { buildConfig true }
+    // Never use the previously exposed GitHub signing key for the store.
+    def keyPath = System.getenv('RUSTORE_KEYSTORE')
     signingConfigs {
-        release {
-            storeFile file('release.jks')
-            storePassword 'vidzhet2026'
-            keyAlias 'vidzhet'
-            keyPassword 'vidzhet2026'
+        if (keyPath) {
+            store {
+                storeFile file(keyPath)
+                storePassword System.getenv('RUSTORE_STORE_PASSWORD')
+                keyAlias System.getenv('RUSTORE_KEY_ALIAS')
+                keyPassword System.getenv('RUSTORE_KEY_PASSWORD')
+            }
         }
     }
     buildTypes {
-        release { minifyEnabled false; signingConfig signingConfigs.release }
+        release {
+            minifyEnabled false
+            if (keyPath) signingConfig signingConfigs.store
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
