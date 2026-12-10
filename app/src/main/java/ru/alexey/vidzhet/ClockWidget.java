@@ -131,9 +131,9 @@ public class ClockWidget extends AppWidgetProvider {
 
     static RemoteViews build(Context c, float width, float height) {
         SharedPreferences p = c.getSharedPreferences(P, Context.MODE_PRIVATE);
-        boolean sized = !original(p);
+        boolean sized = !original(p) || width < 260 || height < 150 * Math.max(1f, c.getResources().getConfiguration().fontScale);
         boolean modern = android.os.Build.VERSION.SDK_INT >= 31;
-        RemoteViews v = new RemoteViews(c.getPackageName(), modern ? (mode(p) != 0 ? R.layout.widget_single : sized ? R.layout.widget_sized : R.layout.widget) : (mode(p) != 0 ? R.layout.widget_single_legacy : R.layout.widget_legacy));
+        RemoteViews v = new RemoteViews(c.getPackageName(), modern ? (sized ? R.layout.widget_single : R.layout.widget) : (sized ? R.layout.widget_single_legacy : R.layout.widget_legacy));
         int dialDp = sized ? applySize(c, v, p, width, height) : 0;
         if (!sized) fitCalendarHeader(c, v, Math.max(40, width - 22) * 1.6f / 2.6f, 1f, showCake(p));
 
@@ -322,28 +322,59 @@ public class ClockWidget extends AppWidgetProvider {
         v.setViewVisibility(R.id.right, mode == 1 ? View.GONE : View.VISIBLE);
         if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutWidth(R.id.left, Math.max(1, (int) cw), dp);
         if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutWidth(R.id.right, Math.max(1, (int) tw), dp);
-        if (android.os.Build.VERSION.SDK_INT >= 31 && mode == 0) v.setViewLayoutHeight(R.id.left, Math.min(h, h * cs), dp);
-        if (android.os.Build.VERSION.SDK_INT >= 31 && mode == 0) v.setViewLayoutHeight(R.id.right, Math.min(h, h * ts), dp);
-        float fontScale = Math.max(1f, c.getResources().getConfiguration().fontScale);
-        float textC = Math.min(cs, Math.max(0.6f, cw / baseC));
-        if (textC > 1f) textC = Math.min(textC, Math.max(1f,
-                (Math.min(h, h * cs) - 4) / (30 + 7 * 13 * fontScale)));
-        float baseTimeHeight = 30 * fontScale;
-        float baseDial = Math.max(8, Math.min(160, Math.min(baseT, h - baseTimeHeight)));
-        float textT = Math.min(ts, Math.max(0.6f, tw / baseT));
-        if (textT > 1f) textT = Math.min(textT, Math.max(1f, h / (baseDial + baseTimeHeight)));
-        if (mode != 0) {
-            textC = Math.min(textC, Math.max(0.35f, (h - 6f) / (30f + 7f * 14f) / fontScale));
-            textT = Math.min(textT, Math.max(0.35f, h / (65f * fontScale)));
+        // The panels fill the actual host rather than forcing a height reported by the launcher.
+        // Reserve room for seven calendar rows even in six-week months.
+        boolean modern = android.os.Build.VERSION.SDK_INT >= 31;
+        if (!modern) {
+            cw = mode == 1 ? w : mode == 2 ? 0 : baseC;
+            tw = mode == 2 ? w : mode == 1 ? 0 : baseT;
         }
-        if (android.os.Build.VERSION.SDK_INT >= 31 && mode == 0) v.setViewLayoutHeight(R.id.date_header, 30 * textC, dp);
-        v.setTextViewTextSize(R.id.date, sp, 22 * textC);
-        for (int id : HDR) v.setTextViewTextSize(id, sp, 11 * textC);
-        for (int id : CELLS) v.setTextViewTextSize(id, sp, 11 * textC);
-        v.setTextViewTextSize(R.id.time, sp, 24 * textT);
-        if (mode != 2) fitCalendarHeader(c, v, android.os.Build.VERSION.SDK_INT >= 31 ? cw : (mode == 1 ? w : baseC), textC, showCake(p));
-        if (mode == 2 && showCake(p)) fitCakeClock(c, v, android.os.Build.VERSION.SDK_INT >= 31 ? tw : w, textT);
-        return mode == 1 || ts == 1f ? 0 : Math.max(8, Math.round(baseDial * textT));
+        float fontScale = Math.max(1f, c.getResources().getConfiguration().fontScale);
+        float safeH = Math.max(25f, h - 8f);
+        float textC = Math.min(cs, cw / Math.max(1f, baseC));
+        float textT = Math.min(ts, tw / Math.max(1f, baseT));
+        if (mode != 2) {
+            float headerBudget = Math.min(30f, safeH * 0.30f);
+            // Legacy layouts have a fixed 28dp birthday icon.
+            if (!modern && showCake(p)) headerBudget = Math.max(30f, headerBudget);
+            float rowBudget = Math.max(2f, (safeH - headerBudget - 4f) / 7f);
+            textC = Math.max(0.05f, Math.min(textC,
+                    Math.min(fitTextSp(c, 22f, headerBudget - 2f, cw, "88 сентября") / 22f,
+                            fitTextSp(c, 11f, rowBudget - 1f, cw / 7f - 1f, "88") / 11f)));
+            v.setTextViewTextSize(R.id.date, sp, 22f * textC);
+            for (int id : HDR) v.setTextViewTextSize(id, sp, 11f * textC);
+            for (int id : CELLS) v.setTextViewTextSize(id, sp, 11f * textC);
+            fitCalendarHeader(c, v, cw, textC, showCake(p));
+        }
+        if (mode != 1) {
+            float timeBudget = Math.min(30f, safeH * 0.30f);
+            float cakeWidth = mode == 2 && showCake(p) ? (modern ? Math.min(28f, tw * .4f) : 28f) : 0f;
+            textT = Math.max(0.05f, Math.min(textT,
+                    fitTextSp(c, 24f, timeBudget - 3f, tw - cakeWidth - 13f, "88:88") / 24f));
+            v.setTextViewTextSize(R.id.time, sp, 24f * textT);
+            if (mode == 2 && showCake(p)) fitCakeClock(c, v, tw, textT);
+        }
+        // AnalogClock itself scales to its measured frame, leaving the header and countdown room.
+        float inlineReserve = BirthdayCountdownWidget.inline(p) && mode != 1 ? Math.min(32f * fontScale, safeH * .30f) : 0f;
+        float baseDial = Math.min(160f, Math.min(tw, Math.max(8f, safeH - Math.min(30f, safeH * .30f) - inlineReserve)));
+        return mode == 1 || ts == 1f ? 0 : Math.max(8, Math.round(baseDial * Math.min(1f, ts)));
+    }
+
+    // Use actual Android font metrics (including accessibility font scaling).
+    static float fitTextSp(Context c, float desired, float heightDp, float widthDp, String sample) {
+        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+        float low = 0f, high = Math.max(0f, desired);
+        for (int i = 0; i < 12; i++) {
+            float mid = (low + high) / 2f;
+            paint.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, mid, dm));
+            android.graphics.Paint.FontMetrics fm = paint.getFontMetrics();
+            if ((fm.descent - fm.ascent) / dm.density + 1f <= Math.max(1f, heightDp)
+                    && paint.measureText(sample) / dm.density * 1.12f + 1f <= Math.max(1f, widthDp)) low = mid;
+            else high = mid;
+        }
+        return Math.max(1f, low);
     }
 
     // Reserve real widths for BOTH date and weekday, not only the date.
@@ -358,7 +389,7 @@ public class ClockWidget extends AppWidgetProvider {
 
     static void fitCalendarHeader(Context c, RemoteViews v, float panelWidth, float scale, boolean cake) {
         final int dp = android.util.TypedValue.COMPLEX_UNIT_DIP, sp = android.util.TypedValue.COMPLEX_UNIT_SP;
-        float iconSide = Math.min(28f, Math.max(18f, 28f * scale));
+        float iconSide = Math.min(28f, Math.max(8f, 28f * scale));
         iconSide = android.os.Build.VERSION.SDK_INT >= 31 ? Math.min(iconSide, panelWidth * 0.26f) : 28f;
         if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutWidth(R.id.cake_calendar, iconSide, dp);
         if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutHeight(R.id.cake_calendar, iconSide, dp);
@@ -366,12 +397,12 @@ public class ClockWidget extends AppWidgetProvider {
         java.util.Locale locale = java.util.Locale.getDefault();
         String date = new java.text.SimpleDateFormat("d MMMM", locale).format(now);
         String weekday = new java.text.SimpleDateFormat("EEEE", locale).format(now);
-        float available = Math.max(2f, panelWidth - 8f - (cake ? iconSide + 2f : 0f) - 4f);
+        float available = Math.max(2f, panelWidth - 8f - (cake ? iconSide + 3f : 0f) - 5f);
         float dateSp = 22f * scale, weekdaySp = 14f * scale;
         float needed = textWidthDp(c, date, dateSp) + textWidthDp(c, weekday, weekdaySp);
         float factor = Math.min(1f, available / needed);
-        dateSp = Math.max(6f, dateSp * factor);
-        weekdaySp = Math.max(6f, weekdaySp * factor);
+        dateSp = Math.max(1f, dateSp * factor);
+        weekdaySp = Math.max(1f, weekdaySp * factor);
         float dateWidth = Math.min(textWidthDp(c, date, dateSp),
                 Math.max(1f, available - textWidthDp(c, weekday, weekdaySp)));
         if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutWidth(R.id.date, Math.max(1f, dateWidth), dp);
@@ -388,7 +419,7 @@ public class ClockWidget extends AppWidgetProvider {
         float density = c.getResources().getDisplayMetrics().density;
         v.setViewPadding(R.id.time, 0, 0, Math.round(3f * density), Math.round(2f * density));
         float desired = 24f * scale;
-        float fit = Math.max(6f, desired * Math.min(1f,
+        float fit = Math.max(1f, desired * Math.min(1f,
                 Math.max(1f, panelWidth - iconSide - 5f) / textWidthDp(c, "88:88", desired)));
         v.setTextViewTextSize(R.id.time, sp, fit);
     }

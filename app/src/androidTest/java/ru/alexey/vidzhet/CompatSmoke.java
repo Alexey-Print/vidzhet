@@ -113,6 +113,44 @@ public class CompatSmoke extends Instrumentation {
                 p.edit().putInt("alpha", 100).putInt("birthdayBgOpacity", 100).putInt("widgetMode", 0).commit();
                 View restored = ClockWidget.build(c,300,150).apply(c,new FrameLayout(c));
                 require(restored.findViewById(R.id.bg).getVisibility() == View.VISIBLE, "Restore background");
+                // Exercise compact, wide and tall hosts with the largest slider setting and large fonts.
+                for (float fontScale : new float[]{1f, 1.3f, 1.6f}) {
+                    android.content.res.Configuration cfg = new android.content.res.Configuration(c.getResources().getConfiguration());
+                    cfg.fontScale = fontScale;
+                    Context large = c.createConfigurationContext(cfg);
+                    float dd = large.getResources().getDisplayMetrics().density;
+                    for (int mode : new int[]{0, 1, 2}) {
+                        p.edit().putInt("widgetMode", mode).putInt("calendarSize",140)
+                            .putInt("clockSize",140).putBoolean("inlineBirthday",true).commit();
+                        for (int[] dims : new int[][]{{200,100},{250,110},{300,150},{360,180}}) {
+                            int ww = Math.round(dims[0]*dd), hh = Math.round(dims[1]*dd);
+                            View v = ClockWidget.build(large,dims[0],dims[1]).apply(large,new FrameLayout(large));
+                            v.measure(View.MeasureSpec.makeMeasureSpec(ww,View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.makeMeasureSpec(hh,View.MeasureSpec.EXACTLY));
+                            v.layout(0,0,ww,hh);
+                            String msg = " mode="+mode+" font="+fontScale+" size="+dims[0]+"x"+dims[1];
+                            if (mode != 2) {
+                                View panel = v.findViewById(R.id.left);
+                                require(panel.getTop() >= 0 && panel.getBottom() <= hh, "Calendar bounds"+msg);
+                                for (int id : ClockWidget.CELLS) {
+                                    android.widget.TextView cell = v.findViewById(id);
+                                    if (cell.getText().length()>0) {
+                                        require(cell.getHeight()>0 && cell.getWidth()>0, "Calendar cell visible"+msg);
+                                        require(cell.getPaint().measureText(cell.getText().toString()) <= cell.getWidth()+1, "Calendar cell width"+msg);
+                                        require(cell.getPaint().descent()-cell.getPaint().ascent() <= cell.getHeight()+1, "Calendar cell height"+msg);
+                                    }
+                                }
+                            }
+                            if (mode != 1) {
+                                View panel = v.findViewById(R.id.right);
+                                require(panel.getTop() >= 0 && panel.getBottom() <= hh, "Clock bounds"+msg);
+                                require(v.findViewById(R.id.time).getHeight()>0, "Clock header"+msg);
+                                require(v.findViewById(R.id.dial_box).getHeight()>0, "Dial visible"+msg);
+                            }
+                        }
+                    }
+                }
+                p.edit().putInt("calendarSize",100).putInt("clockSize",100).putInt("widgetMode",0).commit();
                 require(Updater.current(c)>0, "Version detection");
             });
             android.content.Intent intent = new android.content.Intent(getTargetContext(), SettingsActivity.class);
@@ -132,11 +170,12 @@ public class CompatSmoke extends Instrumentation {
                         header.performClick();
                         require(body.getVisibility() == View.GONE, "Closes: "+title);
                     }
+                    require(findHeader(root,"На рабочий стол") != null, "Home button present");
                     android.graphics.drawable.Drawable icon = activity.getApplicationInfo().loadIcon(activity.getPackageManager());
                     require(icon != null, "Launcher icon loads");
                 });
             } finally { runOnMainSync(activity::finish); }
-            result.putString("stream", "PASS: widget modes, countdown, saved birthday and version check; all sections collapsed, open and close; launcher icon loads");
+            result.putString("stream", "PASS: widget modes, countdown, saved birthday and version check; all sections collapsed, open and close; launcher icon loads; compact hosts and large fonts; home button present");
             finish(Activity.RESULT_OK, result);
         } catch(Throwable t) {
             result.putString("stream", "FAIL: "+android.util.Log.getStackTraceString(t));

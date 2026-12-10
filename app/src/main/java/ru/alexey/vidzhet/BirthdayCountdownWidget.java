@@ -162,9 +162,11 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
         float panelWidth = Math.max(30, (width - 22f) / 2.6f * Math.min(1f, ClockWidget.size(p, "clockSize") / 100f));
         float fontScale = Math.max(1f, c.getResources().getConfiguration().fontScale);
         String sample = timerSample(e, seconds(p));
-        float timerSp = Math.max(7f, Math.min(11f, (panelWidth - 4f) / (sample.length() * 0.64f * fontScale)));
+        float timerSp = ClockWidget.fitTextSp(c, 11f, Math.min(15f, height * .12f), panelWidth - 4f, sample);
+        float nameSp = ClockWidget.fitTextSp(c, 10f, Math.min(14f, height * .12f), panelWidth - 4f, e.name);
+        v.setTextViewTextSize(R.id.inline_name, TypedValue.COMPLEX_UNIT_SP, nameSp);
         v.setTextViewTextSize(R.id.inline_timer, TypedValue.COMPLEX_UNIT_SP, timerSp);
-        v.setTextViewTextSize(R.id.inline_status, TypedValue.COMPLEX_UNIT_SP, e.days == 0 ? 11f : timerSp);
+        v.setTextViewTextSize(R.id.inline_status, TypedValue.COMPLEX_UNIT_SP, timerSp);
         bindTimer(v, p, e, R.id.inline_timer, R.id.inline_status, "Сегодня!");
         v.setOnClickPendingIntent(R.id.inline_birthday, BirthdayIconWidget.open(c));
     }
@@ -185,7 +187,13 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
         v.setTextViewTextSize(R.id.birthday_status, TypedValue.COMPLEX_UNIT_SP, 14f * scale);
         Event e = nearest(Birthdays.load(c));
         String sample = timerSample(e, seconds(p));
-        float maxTimer = Math.max(8f, (width - artWidth - 29f) / (Math.max(1, sample.length()) * 0.64f * fontScale));
+        float height = Math.max(30f, options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 60));
+        float rowH = Math.max(4f, (height - 18f) / 3f);
+        float room = Math.max(4f, width - artWidth - 29f);
+        v.setTextViewTextSize(R.id.birthday_name, TypedValue.COMPLEX_UNIT_SP, ClockWidget.fitTextSp(c, 16f * scale, rowH, room, e == null ? "Дни рождения" : e.name));
+        v.setTextViewTextSize(R.id.birthday_date, TypedValue.COMPLEX_UNIT_SP, ClockWidget.fitTextSp(c, 12f * scale, rowH, room, e == null ? "Список пока пуст" : e.date));
+        float maxTimer = ClockWidget.fitTextSp(c, 16f * scale, rowH, room, e != null && e.days == 0 ? "Сегодня день рождения!" : sample);
+        v.setTextViewTextSize(R.id.birthday_status, TypedValue.COMPLEX_UNIT_SP, maxTimer);
         v.setTextViewTextSize(R.id.birthday_timer, TypedValue.COMPLEX_UNIT_SP, Math.min(16f * scale, maxTimer));
         if (e != null && e.days > 0) v.setTextViewTextSize(R.id.birthday_status,
                 TypedValue.COMPLEX_UNIT_SP, Math.min(16f * scale, maxTimer));

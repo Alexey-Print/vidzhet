@@ -116,6 +116,30 @@ public class SettingsActivity extends Activity {
         bp.topMargin = dp(4);
         root.addView(btns, bp);
         if (!dialMode) {
+            Button home = new Button(this);
+            home.setText("На рабочий стол");
+            home.setAllCaps(false);
+            home.setTextSize(14);
+            home.setTextColor(Color.WHITE);
+            home.setBackground(Ui.round(this, 0xFF2A2E35, 18));
+            Ui.fit(home);
+            home.setOnClickListener(v -> {
+                ClockWidget.updateAll(this);
+                try {
+                    android.content.Intent desktop = new android.content.Intent(android.content.Intent.ACTION_MAIN);
+                    desktop.addCategory(android.content.Intent.CATEGORY_HOME);
+                    desktop.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(desktop);
+                } catch (RuntimeException ignored) {
+                    Toast.makeText(this, "Настройки сохранены", Toast.LENGTH_SHORT).show();
+                }
+                finish();
+            });
+            LinearLayout.LayoutParams homeParams = new LinearLayout.LayoutParams(-1, dp(40));
+            homeParams.topMargin = dp(4);
+            root.addView(home, homeParams);
+        }
+        if (!dialMode) {
             currentSummary = label("");
             currentSummary.setTextSize(12);
             currentSummary.setTextColor(0xFFA8DDB2);
@@ -558,7 +582,7 @@ public class SettingsActivity extends Activity {
             refresh();
         });
         root.addView(reset, new LinearLayout.LayoutParams(-1, dp(40)));
-        TextView note = label(legacy ? "Android 8–11: ползунки меняют текст; размеры области — на рабочем столе." : "100% — исходный размер. Если мало места, увеличьте область виджета.");
+        TextView note = label(legacy ? "Android 8–11: ползунки меняют текст. Размер автоматически ограничен доступным местом." : "Размер автоматически ограничивается свободным местом. 100% — исходный размер.");
         note.setTextSize(11); note.setTextColor(0xFF9A9A9A);
         root.addView(note);
     }
