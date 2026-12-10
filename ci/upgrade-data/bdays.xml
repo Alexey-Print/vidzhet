@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="list">[{&quot;id&quot;:&quot;1700000000001&quot;,&quot;name&quot;:&quot;Тест Мама&quot;,&quot;day&quot;:15,&quot;month&quot;:3,&quot;year&quot;:1960},{&quot;id&quot;:&quot;1700000000002&quot;,&quot;name&quot;:&quot;Тест Друг&quot;,&quot;day&quot;:28,&quot;month&quot;:12,&quot;year&quot;:0},{&quot;id&quot;:&quot;1700000000003&quot;,&quot;name&quot;:&quot;Тест Сестра&quot;,&quot;day&quot;:1,&quot;month&quot;:7,&quot;year&quot;:1985}]</string>
+</map>

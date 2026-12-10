@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <int name="time" value="2" />
+    <int name="today" value="6" />
+    <int name="weekend" value="3" />
+    <int name="dial" value="1" />
+    <int name="handc" value="7" />
+    <int name="alpha" value="60" />
+    <int name="widgetMode" value="1" />
+    <int name="birthdayBgOpacity" value="40" />
+    <boolean name="showSec" value="false" />
+</map>
