@@ -71,6 +71,7 @@ jobs:
             adb exec-out screencap -p > settings.png
             adb exec-out run-as ru.alexey.vidzhet.store cat files/widget-mode-1.png > widget-mode-1.png
             adb exec-out run-as ru.alexey.vidzhet.store cat files/widget-mode-2.png > widget-mode-2.png
+            if [ ${{ matrix.api }} -eq 34 ]; then adb shell wm size 1080x1920; adb shell wm density 360; sleep 2; adb shell am instrument -w -r -e promo true ru.alexey.vidzhet.store.test/ru.alexey.vidzhet.CompatSmoke | tee promo.txt; grep -q "PASS: real promo captures" promo.txt; for name in 01-photo-menu 02-add-birthday 03-birthdays 04-settings 05-reminders 06-notification-shade widget-0 widget-1 widget-2 birthday-countdown birthday-icon; do adb exec-out run-as ru.alexey.vidzhet.store cat files/promo-$name.png > promo-$name.png; done; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -80,3 +81,5 @@ jobs:
             settings.png
             widget-mode-1.png
             widget-mode-2.png
+            promo-*.png
+            promo.txt

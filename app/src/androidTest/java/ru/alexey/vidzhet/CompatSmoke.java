@@ -12,7 +12,8 @@ import java.util.Calendar;
 import java.util.Collections;
 
 public class CompatSmoke extends Instrumentation {
-    @Override public void onCreate(Bundle b) { super.onCreate(b); start(); }
+    private boolean promo;
+    @Override public void onCreate(Bundle b) { super.onCreate(b); promo = b != null && "true".equals(b.getString("promo")); start(); }
     static void require(boolean value, String message) {
         if (!value) throw new AssertionError(message);
     }
@@ -28,10 +29,120 @@ public class CompatSmoke extends Instrumentation {
         }
         return null;
     }
+    void writePng(Context c, String name, android.graphics.Bitmap bitmap) throws Exception {
+        require(bitmap != null && bitmap.getWidth() > 0 && bitmap.getHeight() > 0, "Screenshot " + name);
+        try (java.io.FileOutputStream out = c.openFileOutput("promo-"+name+".png", Context.MODE_PRIVATE)) {
+            require(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out), "PNG " + name);
+        }
+        bitmap.recycle();
+    }
+    void capture(Context c, String name) throws Exception {
+        waitForIdleSync();
+        android.os.SystemClock.sleep(650);
+        writePng(c, name, getUiAutomation().takeScreenshot());
+    }
+    void render(Context c, String name, RemoteViews rv, int w, int h) throws Exception {
+        final android.graphics.Bitmap[] image = new android.graphics.Bitmap[1];
+        runOnMainSync(() -> {
+            float density = c.getResources().getDisplayMetrics().density;
+            int width = Math.round(w*density), height = Math.round(h*density);
+            FrameLayout frame = new FrameLayout(c);
+            View view = rv.apply(c, frame);
+            view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+            view.layout(0,0,width,height);
+            image[0] = android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888);
+            view.draw(new android.graphics.Canvas(image[0]));
+        });
+        writePng(c, name, image[0]);
+    }
+    Activity open(Class<? extends Activity> cls) {
+        return startActivitySync(new android.content.Intent(getTargetContext(),cls)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+    void close(Activity a) { runOnMainSync(a::finish); waitForIdleSync(); }
+    void shell(String command) throws Exception {
+        try (android.os.ParcelFileDescriptor fd = getUiAutomation().executeShellCommand(command);
+             java.io.InputStream in = new java.io.FileInputStream(fd.getFileDescriptor())) {
+            byte[] buf = new byte[1024]; while (in.read(buf) != -1) {}
+        }
+    }
+    void capturePromo(Context c) throws Exception {
+        // Only disposable emulator data, never real users.
+        java.util.Locale ru = new java.util.Locale("ru","RU");
+        java.util.Locale.setDefault(ru);
+        android.content.res.Configuration cfg = new android.content.res.Configuration(c.getResources().getConfiguration());
+        cfg.setLocale(ru);
+        c.getResources().updateConfiguration(cfg,c.getResources().getDisplayMetrics());
+        android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
+        runOnMainSync(() -> { Birthdays.save(c,Collections.emptyList()); nm.cancelAll(); });
+        Calendar date = Calendar.getInstance(); date.add(Calendar.DAY_OF_MONTH,7);
+        EditBirthdayActivity editor = (EditBirthdayActivity) open(EditBirthdayActivity.class);
+        android.graphics.Bitmap photo;
+        try (java.io.InputStream input = getContext().getAssets().open("demo-person.jpg")) {
+            photo = android.graphics.BitmapFactory.decodeStream(input);
+        }
+        require(photo != null, "Demo portrait");
+        runOnMainSync(() -> {
+            editor.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+            editor.name.setText("Марина");
+            editor.day.setText(String.valueOf(date.get(Calendar.DAY_OF_MONTH)));
+            editor.month.setSelection(date.get(Calendar.MONTH));
+            editor.year.setText("");
+            editor.askPhoto();
+        });
+        capture(c,"01-photo-menu");
+        getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+        waitForIdleSync();
+        runOnMainSync(() -> { editor.newPhoto = photo; editor.showPhoto(photo); });
+        capture(c,"02-add-birthday");
+        runOnMainSync(editor::save);
+        waitForIdleSync();
+        java.util.List<Birthdays.B> people = Birthdays.load(c);
+        require(people.size() == 1 && Birthdays.photo(c,people.get(0).id) != null, "Birthday and demo photo saved");
+        Activity list = open(BirthdaysActivity.class);
+        capture(c,"03-birthdays");
+        close(list);
+        SharedPreferences p = c.getSharedPreferences(ClockWidget.P, Context.MODE_PRIVATE);
+        p.edit().putBoolean("showCake",true).putBoolean("showSec",true).putBoolean("inlineBirthday",true)
+            .putInt("calendarSize",100).putInt("clockSize",100).putInt("alpha",100).commit();
+        for (int mode : new int[]{0,1,2}) {
+            p.edit().putInt("widgetMode",mode).commit();
+            render(c,"widget-"+mode,ClockWidget.build(c,340,175),340,175);
+        }
+        Bundle opts = new Bundle();
+        opts.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,300);
+        opts.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,85);
+        render(c,"birthday-countdown",BirthdayCountdownWidget.build(c,opts),300,85);
+        render(c,"birthday-icon",new RemoteViews(c.getPackageName(),R.layout.birthday_icon),85,85);
+        p.edit().putInt("widgetMode",0).commit();
+        Activity settings = open(SettingsActivity.class);
+        capture(c,"04-settings");
+        close(settings);
+        Activity reminder = open(RemindersActivity.class);
+        capture(c,"05-reminders");
+        close(reminder);
+        Birthdays.B person = people.get(0);
+        Calendar soon = Calendar.getInstance(); soon.add(Calendar.DAY_OF_MONTH,3);
+        person.day = soon.get(Calendar.DAY_OF_MONTH); person.month = soon.get(Calendar.MONTH)+1;
+        runOnMainSync(() -> {
+            Birthdays.save(c,Collections.singletonList(person));
+            nm.cancelAll();
+            Reminders.post(c,person,3);
+        });
+        android.os.SystemClock.sleep(1000);
+        require(nm.getActiveNotifications().length > 0, "Actual reminder posted");
+        shell("input keyevent KEYCODE_HOME");
+        shell("cmd statusbar expand-notifications");
+        capture(c,"06-notification-shade");
+        shell("cmd statusbar collapse");
+        nm.cancelAll();
+    }
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
             Context c = getTargetContext();
+            if (promo) { capturePromo(c); result.putString("stream", "PASS: real promo captures"); finish(Activity.RESULT_OK, result); return; }
             runOnMainSync(() -> {
                 SharedPreferences p = c.getSharedPreferences(ClockWidget.P, Context.MODE_PRIVATE);
                 Birthdays.B person = new Birthdays.B();
