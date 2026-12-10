@@ -133,11 +133,11 @@ public class ClockWidget extends AppWidgetProvider {
         SharedPreferences p = c.getSharedPreferences(P, Context.MODE_PRIVATE);
         boolean sized = !original(p);
         boolean modern = android.os.Build.VERSION.SDK_INT >= 31;
-        RemoteViews v = new RemoteViews(c.getPackageName(), modern ? (sized ? R.layout.widget_sized : R.layout.widget) : R.layout.widget_legacy);
+        RemoteViews v = new RemoteViews(c.getPackageName(), modern ? (mode(p) != 0 ? R.layout.widget_single : sized ? R.layout.widget_sized : R.layout.widget) : (mode(p) != 0 ? R.layout.widget_single_legacy : R.layout.widget_legacy));
         int dialDp = sized ? applySize(c, v, p, width, height) : 0;
         if (!sized) fitCalendarHeader(c, v, Math.max(40, width - 22) * 1.6f / 2.6f, 1f, showCake(p));
 
-        v.setInt(R.id.bg, "setImageAlpha", Math.round(alpha(p) * 255 / 100f));
+        bindBackground(v, R.id.bg, alpha(p));
         v.setTextColor(R.id.time, Pal.COLORS[time(p)]);
         int dc = Pal.COLORS[date(p)];
         v.setTextColor(R.id.date, dc);
@@ -322,8 +322,8 @@ public class ClockWidget extends AppWidgetProvider {
         v.setViewVisibility(R.id.right, mode == 1 ? View.GONE : View.VISIBLE);
         if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutWidth(R.id.left, Math.max(1, (int) cw), dp);
         if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutWidth(R.id.right, Math.max(1, (int) tw), dp);
-        if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutHeight(R.id.left, Math.min(h, h * cs), dp);
-        if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutHeight(R.id.right, Math.min(h, h * ts), dp);
+        if (android.os.Build.VERSION.SDK_INT >= 31 && mode == 0) v.setViewLayoutHeight(R.id.left, Math.min(h, h * cs), dp);
+        if (android.os.Build.VERSION.SDK_INT >= 31 && mode == 0) v.setViewLayoutHeight(R.id.right, Math.min(h, h * ts), dp);
         float fontScale = Math.max(1f, c.getResources().getConfiguration().fontScale);
         float textC = Math.min(cs, Math.max(0.6f, cw / baseC));
         if (textC > 1f) textC = Math.min(textC, Math.max(1f,
@@ -332,7 +332,11 @@ public class ClockWidget extends AppWidgetProvider {
         float baseDial = Math.max(8, Math.min(160, Math.min(baseT, h - baseTimeHeight)));
         float textT = Math.min(ts, Math.max(0.6f, tw / baseT));
         if (textT > 1f) textT = Math.min(textT, Math.max(1f, h / (baseDial + baseTimeHeight)));
-        if (android.os.Build.VERSION.SDK_INT >= 31) v.setViewLayoutHeight(R.id.date_header, 30 * textC, dp);
+        if (mode != 0) {
+            textC = Math.min(textC, Math.max(0.35f, (h - 6f) / (30f + 7f * 14f) / fontScale));
+            textT = Math.min(textT, Math.max(0.35f, h / (65f * fontScale)));
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 31 && mode == 0) v.setViewLayoutHeight(R.id.date_header, 30 * textC, dp);
         v.setTextViewTextSize(R.id.date, sp, 22 * textC);
         for (int id : HDR) v.setTextViewTextSize(id, sp, 11 * textC);
         for (int id : CELLS) v.setTextViewTextSize(id, sp, 11 * textC);
@@ -387,6 +391,13 @@ public class ClockWidget extends AppWidgetProvider {
         float fit = Math.max(6f, desired * Math.min(1f,
                 Math.max(1f, panelWidth - iconSide - 5f) / textWidthDp(c, "88:88", desired)));
         v.setTextViewTextSize(R.id.time, sp, fit);
+    }
+
+    static void bindBackground(RemoteViews v, int id, int opacity) {
+        int a = Math.max(0, Math.min(100, opacity));
+        v.setInt(id, "setImageAlpha", Math.round(a * 255 / 100f));
+        // Do not leave a background drawable visible at zero opacity.
+        v.setViewVisibility(id, a == 0 ? View.GONE : View.VISIBLE);
     }
 
     static boolean isLight(int col) {

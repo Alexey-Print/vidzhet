@@ -247,16 +247,16 @@ public class SettingsActivity extends Activity {
         LinearLayout fon = new LinearLayout(this);
         fon.setOrientation(LinearLayout.HORIZONTAL);
         fon.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        TextView al = label("Фон " + ClockWidget.alpha(p) + "%");
+        TextView al = label("Прозрачность " + (100 - ClockWidget.alpha(p)) + "%");
         al.setPadding(0, 0, 0, 0);
-        fon.addView(al, new LinearLayout.LayoutParams(dp(90), -2));
+        fon.addView(al, new LinearLayout.LayoutParams(dp(142), -2));
         SeekBar sb = new SeekBar(this);
         sb.setMax(100);
-        sb.setProgress(ClockWidget.alpha(p));
+        sb.setProgress(100 - ClockWidget.alpha(p));
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar s, int v, boolean u) {
-                al.setText("Фон " + v + "%");
-                p.edit().putInt("alpha", v).apply(); refresh();
+                al.setText("Прозрачность " + v + "%");
+                p.edit().putInt("alpha", 100 - v).apply(); refresh();
             }
             public void onStartTrackingTouch(SeekBar s) {}
             public void onStopTrackingTouch(SeekBar s) {}
@@ -484,7 +484,7 @@ public class SettingsActivity extends Activity {
         }
         root.addView(colors);
         birthdaySlider("Размер отдельного отсчёта", "birthdayTimerSize", 80, 120, BirthdayCountdownWidget.size(p));
-        birthdaySlider("Фон отдельного отсчёта", "birthdayBgOpacity", 0, 100, BirthdayCountdownWidget.opacity(p));
+        birthdaySlider("Прозрачность отдельного отсчёта", "birthdayBgOpacity", 0, 100, 100 - BirthdayCountdownWidget.opacity(p));
 
         Button remove = birthdayAction("Убрать отдельный виджет");
         remove.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
@@ -510,7 +510,7 @@ public class SettingsActivity extends Activity {
             public void onProgressChanged(SeekBar s, int progress, boolean fromUser) {
                 int n = min + progress * 5;
                 t.setText(title + " " + n + "%");
-                p.edit().putInt(key, n).apply();
+                p.edit().putInt(key, "birthdayBgOpacity".equals(key) ? 100 - n : n).apply();
             }
             public void onStartTrackingTouch(SeekBar s) {}
             public void onStopTrackingTouch(SeekBar s) { refresh(); }

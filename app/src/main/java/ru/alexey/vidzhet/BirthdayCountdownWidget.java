@@ -83,7 +83,8 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
         if (a == null) return;
         long now = System.currentTimeMillis();
         long next = nextMidnight() + 1000L;
-        if (!seconds(prefs(c))) {
+        Event event = nearest(Birthdays.load(c));
+        if (event != null && event.days == 1 && !seconds(prefs(c))) {
             // Minute mode uses infrequent updates, never a second-by-second background service.
             next = Math.min(next, (now / 60000L + 1L) * 60000L + 250L);
             a.set(AlarmManager.RTC, next, midnightIntent(c));
@@ -106,7 +107,7 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
         LocalDate target = LocalDate.of(next.get(Calendar.YEAR), next.get(Calendar.MONTH) + 1, next.get(Calendar.DAY_OF_MONTH));
         Event e = new Event();
         e.days = Math.max(0, ChronoUnit.DAYS.between(LocalDate.now(), target));
-        e.remaining = Math.max(0, nextMidnight() - System.currentTimeMillis());
+        e.remaining = Math.max(0, target.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - System.currentTimeMillis());
         int count = 0;
         for (Birthdays.B b : all) {
             Calendar d = Birthdays.next(b);
@@ -117,25 +118,36 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
         return e;
     }
 
-    static String prefix(Event e) { return e.days > 1 ? (e.days - 1) + " д. " : ""; }
+    static String dayText(long days) {
+        long last = days % 10, lastTwo = days % 100;
+        return days + (lastTwo >= 11 && lastTwo <= 14 ? " дней" :
+                last == 1 ? " день" : last >= 2 && last <= 4 ? " дня" : " дней");
+    }
+
+    static String timerSample(Event e, boolean seconds) {
+        if (e == null) return "Добавить";
+        if (e.days == 0) return "Сегодня!";
+        if (e.days > 1) return dayText(e.days);
+        return seconds ? "88:88:88" : "88:88";
+    }
 
     static String minuteText(Event e) {
         long minutes = (e.remaining + 59999L) / 60000L;
-        return prefix(e) + String.format(java.util.Locale.ROOT, "%02d:%02d", minutes / 60L, minutes % 60L);
+        return String.format(java.util.Locale.ROOT, "%02d:%02d", minutes / 60L, minutes % 60L);
     }
 
     static void bindTimer(RemoteViews v, SharedPreferences p, Event e, int timer, int status, String todayText) {
         v.setTextColor(timer, color(p));
         v.setTextColor(status, color(p));
         v.setChronometer(timer, SystemClock.elapsedRealtime(), null, false);
-        boolean live = e != null && e.days > 0 && seconds(p);
+        boolean live = e != null && e.days == 1 && seconds(p);
         v.setViewVisibility(timer, live ? View.VISIBLE : View.GONE);
         v.setViewVisibility(status, live ? View.GONE : View.VISIBLE);
         if (live) {
             v.setChronometerCountDown(timer, true);
-            v.setChronometer(timer, SystemClock.elapsedRealtime() + e.remaining, prefix(e) + "%s", true);
+            v.setChronometer(timer, SystemClock.elapsedRealtime() + e.remaining, null, true);
         } else {
-            v.setTextViewText(status, e == null ? "Добавить" : e.days == 0 ? todayText : minuteText(e));
+            v.setTextViewText(status, e == null ? "Добавить" : e.days == 0 ? todayText : e.days > 1 ? dayText(e.days) : minuteText(e));
         }
     }
 
@@ -149,7 +161,7 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.inline_name, e.name);
         float panelWidth = Math.max(30, (width - 22f) / 2.6f * Math.min(1f, ClockWidget.size(p, "clockSize") / 100f));
         float fontScale = Math.max(1f, c.getResources().getConfiguration().fontScale);
-        String sample = prefix(e) + (seconds(p) ? "88:88:88" : "88:88");
+        String sample = timerSample(e, seconds(p));
         float timerSp = Math.max(7f, Math.min(11f, (panelWidth - 4f) / (sample.length() * 0.64f * fontScale)));
         v.setTextViewTextSize(R.id.inline_timer, TypedValue.COMPLEX_UNIT_SP, timerSp);
         v.setTextViewTextSize(R.id.inline_status, TypedValue.COMPLEX_UNIT_SP, e.days == 0 ? 11f : timerSp);
@@ -161,7 +173,7 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.birthday_countdown);
         SharedPreferences p = prefs(c);
         v.setOnClickPendingIntent(R.id.birthday_countdown_root, BirthdayIconWidget.open(c));
-        v.setInt(R.id.birthday_background, "setImageAlpha", Math.round(opacity(p) * 2.55f));
+        ClockWidget.bindBackground(v, R.id.birthday_background, opacity(p));
         float scale = size(p) / 100f;
         float width = Math.max(100f, options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 200));
         float fontScale = Math.max(1f, c.getResources().getConfiguration().fontScale);
@@ -172,7 +184,7 @@ public class BirthdayCountdownWidget extends AppWidgetProvider {
         v.setTextViewTextSize(R.id.birthday_date, TypedValue.COMPLEX_UNIT_SP, 12f * scale);
         v.setTextViewTextSize(R.id.birthday_status, TypedValue.COMPLEX_UNIT_SP, 14f * scale);
         Event e = nearest(Birthdays.load(c));
-        String sample = e == null ? "" : prefix(e) + (seconds(p) ? "88:88:88" : "88:88");
+        String sample = timerSample(e, seconds(p));
         float maxTimer = Math.max(8f, (width - artWidth - 29f) / (Math.max(1, sample.length()) * 0.64f * fontScale));
         v.setTextViewTextSize(R.id.birthday_timer, TypedValue.COMPLEX_UNIT_SP, Math.min(16f * scale, maxTimer));
         if (e != null && e.days > 0) v.setTextViewTextSize(R.id.birthday_status,

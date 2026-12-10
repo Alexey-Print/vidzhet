@@ -55,6 +55,52 @@ public class CompatSmoke extends Instrumentation {
                         }
                     }
                 }
+                require(BirthdayCountdownWidget.dayText(77).equals("77 дней"), "77 days");
+                require(BirthdayCountdownWidget.dayText(4).equals("4 дня"), "4 days");
+                require(BirthdayCountdownWidget.dayText(11).equals("11 дней"), "11 days");
+                require(BirthdayCountdownWidget.dayText(21).equals("21 день"), "21 days");
+                p.edit().putBoolean("birthdaySeconds", true).putBoolean("inlineBirthday", true)
+                    .putInt("alpha", 0).putInt("birthdayBgOpacity", 0)
+                    .putInt("calendarSize", 100).putInt("clockSize", 100).commit();
+                for (int days : new int[]{77, 4, 2, 1, 0}) {
+                    Calendar target = Calendar.getInstance();
+                    target.add(Calendar.DAY_OF_MONTH, days);
+                    person.day = target.get(Calendar.DAY_OF_MONTH);
+                    person.month = target.get(Calendar.MONTH) + 1;
+                    Birthdays.save(c, Collections.singletonList(person));
+                    BirthdayCountdownWidget.Event event = BirthdayCountdownWidget.nearest(Birthdays.load(c));
+                    require(event.days == days, "Days to event: " + days);
+                    View b = BirthdayCountdownWidget.build(c,new Bundle()).apply(c,new FrameLayout(c));
+                    require(b.findViewById(R.id.birthday_background).getVisibility() == View.GONE, "No countdown background");
+                    require(b.findViewById(R.id.birthday_timer).getVisibility() == (days == 1 ? View.VISIBLE : View.GONE), "Live only last day");
+                    if (days > 1) require(((android.widget.TextView)b.findViewById(R.id.birthday_status)).getText().toString().equals(BirthdayCountdownWidget.dayText(days)), "Day text");
+                    p.edit().putInt("widgetMode", 0).commit();
+                    View inline = ClockWidget.build(c,300,150).apply(c,new FrameLayout(c));
+                    require(inline.findViewById(R.id.inline_timer).getVisibility() == (days == 1 ? View.VISIBLE : View.GONE), "Inline live only last day");
+                }
+                float density = c.getResources().getDisplayMetrics().density;
+                int w = Math.round(300 * density), h = Math.round(120 * density);
+                for (int mode : new int[]{1, 2}) {
+                    p.edit().putInt("widgetMode", mode).putBoolean("inlineBirthday", false).commit();
+                    View v = ClockWidget.build(c, 300, 180).apply(c, new FrameLayout(c));
+                    v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+                    v.layout(0, 0, w, h);
+                    View panel = v.findViewById(mode == 1 ? R.id.left : R.id.right);
+                    View header = v.findViewById(mode == 1 ? R.id.date_header : R.id.time);
+                    require(panel.getTop() >= 0 && panel.getBottom() <= h, "Single panel fits host");
+                    require(header.getHeight() > 0 && header.getTop() >= 0, "Header visible");
+                    require(v.findViewById(R.id.bg).getVisibility() == View.GONE, "No main background");
+                    android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);
+                    v.draw(new android.graphics.Canvas(bitmap));
+                    require(android.graphics.Color.alpha(bitmap.getPixel(1,1)) == 0, "Transparent corner");
+                    try (java.io.FileOutputStream f = c.openFileOutput("widget-mode-" + mode + ".png", Context.MODE_PRIVATE)) {
+                        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, f);
+                    } catch (java.io.IOException e) { throw new RuntimeException(e); }
+                    bitmap.recycle();
+                }
+                p.edit().putInt("alpha", 100).putInt("birthdayBgOpacity", 100).putInt("widgetMode", 0).commit();
+                View restored = ClockWidget.build(c,300,150).apply(c,new FrameLayout(c));
+                require(restored.findViewById(R.id.bg).getVisibility() == View.VISIBLE, "Restore background");
                 require(Updater.current(c)>0, "Version detection");
             });
             result.putString("stream", "PASS: widget modes, countdown, saved birthday and version check");
