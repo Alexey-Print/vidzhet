@@ -184,32 +184,50 @@ public class CompatSmoke extends Instrumentation {
             } finally { runOnMainSync(activity::finish); }
             for (int mode : new int[]{0,2}) {
                 for (boolean seconds : new boolean[]{true,false}) {
-                    // A real launcher sends its PendingIntent from a visible activity.
-                    // Android 14 blocks an unattached test's background activity starts.
-                    Activity host = startActivitySync(new android.content.Intent(getTargetContext(), SettingsActivity.class)
+                    // Use a different foreground activity, with a real attached RemoteViews.
+                    // Observe lifecycle, rather than ActivityMonitor (PendingIntent is sent by the system).
+                    Activity host = startActivitySync(new android.content.Intent(getTargetContext(), CalendarActivity.class)
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
                     waitForIdleSync();
-                    android.app.Instrumentation.ActivityMonitor monitor = addMonitor(SettingsActivity.class.getName(), null, false);
+                    java.util.concurrent.CountDownLatch resumed = new java.util.concurrent.CountDownLatch(1);
+                    java.util.concurrent.atomic.AtomicReference<Activity> opened = new java.util.concurrent.atomic.AtomicReference<>();
+                    android.app.Application app = host.getApplication();
+                    android.app.Application.ActivityLifecycleCallbacks callbacks = new android.app.Application.ActivityLifecycleCallbacks() {
+                        public void onActivityCreated(Activity a, Bundle b) {}
+                        public void onActivityStarted(Activity a) {}
+                        public void onActivityResumed(Activity a) {
+                            if (a instanceof SettingsActivity) { opened.set(a); resumed.countDown(); }
+                        }
+                        public void onActivityPaused(Activity a) {}
+                        public void onActivityStopped(Activity a) {}
+                        public void onActivitySaveInstanceState(Activity a, Bundle b) {}
+                        public void onActivityDestroyed(Activity a) {}
+                    };
                     try {
                         final View[] click = new View[1];
                         runOnMainSync(() -> {
+                            app.registerActivityLifecycleCallbacks(callbacks);
                             Context ctx = host;
                             ctx.getSharedPreferences(ClockWidget.P, Context.MODE_PRIVATE).edit()
                                 .putInt("widgetMode", mode).putBoolean("showSec", seconds).commit();
                             FrameLayout frame = new FrameLayout(ctx);
                             View widget = ClockWidget.build(ctx, 300, 150).apply(ctx, frame);
-                            frame.addView(widget);
+                            float density = ctx.getResources().getDisplayMetrics().density;
+                            frame.addView(widget, new FrameLayout.LayoutParams(Math.round(300*density), Math.round(150*density)));
                             host.setContentView(frame);
                             click[0] = widget.findViewById(seconds && android.os.Build.VERSION.SDK_INT >= 31 ? R.id.analog : R.id.analog_nosec);
                         });
                         waitForIdleSync();
                         runOnMainSync(() -> require(click[0] != null && click[0].isShown() && click[0].performClick(), "Visible attached analog click"));
-                        Activity opened = waitForMonitorWithTimeout(monitor, 10000);
-                        require(opened instanceof SettingsActivity && opened != host, "Analog click opens settings: mode="+mode+" seconds="+seconds);
-                        runOnMainSync(opened::finish);
+                        require(resumed.await(15, java.util.concurrent.TimeUnit.SECONDS), "Settings did not resume from clock: mode="+mode+" seconds="+seconds);
+                        require(opened.get() instanceof SettingsActivity, "Analog click opens settings");
                     } finally {
-                        removeMonitor(monitor);
-                        runOnMainSync(host::finish);
+                        runOnMainSync(() -> {
+                            app.unregisterActivityLifecycleCallbacks(callbacks);
+                            if (opened.get() != null) opened.get().finish();
+                            host.finish();
+                        });
+                        waitForIdleSync();
                     }
                 }
             }
