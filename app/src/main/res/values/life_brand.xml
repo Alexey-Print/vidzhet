@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Дни рождения — календарь</string>
-    <string name="launcher_name">Дни рождения</string>
+    <string name="app_name">Даты рядом — дни рождения</string>
+    <string name="launcher_name">Даты рядом</string>
     <color name="life_launcher_bg">#071B51</color>
 </resources>
