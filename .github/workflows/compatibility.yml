@@ -1,7 +1,7 @@
-name: Проверка названия и обновления 1.54 (Android 8–15)
+name: Даты рядом 1.55 — проверка названия и обновления
 on:
   push:
-    branches: [birthday-calendar-name-1.54]
+    branches: [dates-nearby-1.55]
   workflow_dispatch: {}
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: previous53
       - name: Build signed candidate and smoke test
-        run: GITHUB_RUN_NUMBER=54 gradle assembleRelease assembleDebug assembleDebugAndroidTest --no-daemon
+        run: GITHUB_RUN_NUMBER=55 gradle assembleRelease assembleDebug assembleDebugAndroidTest --no-daemon
       - name: Validate release SDK and signing certificate
         shell: bash
         run: |
@@ -35,9 +35,9 @@ jobs:
           APK=app/build/outputs/apk/release/app-release.apk
           "$TOOLS/aapt" dump badging "$APK" | tee badging.txt
           grep -q "sdkVersion:'26'" badging.txt
-          grep -Fq "application-label:'Дни рождения — календарь'" badging.txt
-          grep -F "launchable-activity: name='ru.alexey.vidzhet.SettingsActivity'" badging.txt | grep -Fq "label='Дни рождения'"
-          grep -Fq "versionCode='54'" badging.txt
+          grep -Fq "application-label:'Даты рядом — дни рождения'" badging.txt
+          grep -F "launchable-activity: name='ru.alexey.vidzhet.SettingsActivity'" badging.txt | grep -Fq "label='Даты рядом'"
+          grep -Fq "versionCode='55'" badging.txt
           "$TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee candidate-signature.txt
           curl --fail --location --retry 2 https://github.com/Alexey-Print/vidzhet/releases/download/latest/vidzhet.apk -o previous.apk
           "$TOOLS/apksigner" verify --print-certs previous.apk | tee previous-signature.txt
@@ -46,12 +46,12 @@ jobs:
           cp previous53/Birthday-Calendar-1.53-test.apk previous-53.apk
           "$TOOLS/apksigner" verify --print-certs previous-53.apk | tee previous53-signature.txt
           diff <(grep 'certificate SHA-256 digest:' previous53-signature.txt) <(grep 'certificate SHA-256 digest:' candidate-signature.txt)
-          cp "$APK" Birthday-Calendar-1.54-test.apk
+          cp "$APK" Daty-Ryadom-1.55-test.apk
       - uses: actions/upload-artifact@v4
         with:
           name: compatibility-candidate-not-yet-approved
           path: |
-            Birthday-Calendar-1.54-test.apk
+            Daty-Ryadom-1.55-test.apk
             badging.txt
             candidate-signature.txt
             previous-signature.txt
@@ -60,12 +60,12 @@ jobs:
           name: smoke-apks
           path: |
             app/build/outputs/apk/debug/app-debug.apk
-            Birthday-Calendar-1.54-test.apk
+            Daty-Ryadom-1.55-test.apk
             previous.apk
             previous-53.apk
             app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
       - name: Android lint
-        run: GITHUB_RUN_NUMBER=54 gradle lintRelease --no-daemon
+        run: GITHUB_RUN_NUMBER=55 gradle lintRelease --no-daemon
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -114,9 +114,9 @@ jobs:
             for m in 0 1 2; do adb exec-out run-as ru.alexey.vidzhet cat files/widget-card-$m.png > widget-card-$m.png; done
             adb uninstall ru.alexey.vidzhet.test
             adb uninstall ru.alexey.vidzhet
-            if [ ${{ matrix.api }} -eq 34 ]; then bash ci/upgrade-test.sh "$(realpath "$(find test-apks -name previous-53.apk)")" "$(realpath "$(find test-apks -name Birthday-Calendar-1.54-test.apk)")" upgrade-out 54; elif [ ${{ matrix.api }} -ge 31 ]; then bash ci/upgrade-test.sh "$(realpath "$(find test-apks -name previous.apk)")" "$(realpath "$(find test-apks -name Birthday-Calendar-1.54-test.apk)")" upgrade-out 54; else adb install "$(find test-apks -name Birthday-Calendar-1.54-test.apk)"; fi
+            if [ ${{ matrix.api }} -eq 34 ]; then bash ci/upgrade-test.sh "$(realpath "$(find test-apks -name previous-53.apk)")" "$(realpath "$(find test-apks -name Daty-Ryadom-1.55-test.apk)")" upgrade-out 55; elif [ ${{ matrix.api }} -ge 31 ]; then bash ci/upgrade-test.sh "$(realpath "$(find test-apks -name previous.apk)")" "$(realpath "$(find test-apks -name Daty-Ryadom-1.55-test.apk)")" upgrade-out 55; else adb install "$(find test-apks -name Daty-Ryadom-1.55-test.apk)"; fi
             adb shell dumpsys package ru.alexey.vidzhet > installed.txt
-            grep -q 'versionCode=54' installed.txt
+            grep -q 'versionCode=55' installed.txt
             if [ ${{ matrix.api }} -ge 33 ]; then adb shell pm grant ru.alexey.vidzhet android.permission.POST_NOTIFICATIONS; fi
             adb shell am start -W -n ru.alexey.vidzhet/.SettingsActivity
             sleep 3
