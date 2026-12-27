@@ -161,7 +161,7 @@ public class SettingsActivity extends Activity {
                 if (!requestPinSafely(awm, cn)) {
                     new android.app.AlertDialog.Builder(this)
                         .setTitle("Добавление виджета")
-                        .setMessage("Удерживайте палец на свободном месте рабочего стола, откройте «Виджеты» и выберите «Моё время».")
+                        .setMessage("Удерживайте палец на свободном месте рабочего стола, откройте «Виджеты» и выберите «Дни рождения — календарь».")
                         .setPositiveButton("Понятно", null).show();
                 }
             });
@@ -388,7 +388,7 @@ public class SettingsActivity extends Activity {
             } else {
                 new android.app.AlertDialog.Builder(this)
                         .setTitle("Добавление виджета")
-                        .setMessage("Удерживайте палец на рабочем столе, откройте «Виджеты», найдите «Моё время» и выберите нужный виджет дней рождения.")
+                        .setMessage("Удерживайте палец на рабочем столе, откройте «Виджеты», найдите «Дни рождения — календарь» и выберите нужный виджет дней рождения.")
                         .setPositiveButton("Понятно", null).show();
             }
         });
