@@ -28,7 +28,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Моё время
+          name: Дни рождения — календарь
           files: |
             vidzhet.apk
             version.txt
