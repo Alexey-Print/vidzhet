@@ -306,13 +306,13 @@ public class CompatSmoke extends Instrumentation {
                         provider = activity.getPackageManager().getReceiverInfo(
                             new android.content.ComponentName(activity, ClockWidget.class), 0);
                     } catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new RuntimeException(e); }
-                    require("Дни рождения — календарь".contentEquals(provider.loadLabel(activity.getPackageManager())), "Updated widget label");
-                    require("Дни рождения — календарь".contentEquals(activity.getApplicationInfo().loadLabel(activity.getPackageManager())), "Full system application label");
+                    require("Даты рядом — дни рождения".contentEquals(provider.loadLabel(activity.getPackageManager())), "Updated widget label");
+                    require("Даты рядом — дни рождения".contentEquals(activity.getApplicationInfo().loadLabel(activity.getPackageManager())), "Full system application label");
                     android.content.Intent launcherIntent = new android.content.Intent(android.content.Intent.ACTION_MAIN)
                             .addCategory(android.content.Intent.CATEGORY_LAUNCHER).setPackage(activity.getPackageName());
                     android.content.pm.ResolveInfo launcher = activity.getPackageManager().resolveActivity(launcherIntent, 0);
-                    require(launcher != null && "Дни рождения".contentEquals(launcher.loadLabel(activity.getPackageManager())), "Short launcher label");
-                    require("Дни рождения — календарь.apk".equals(FilesProvider.APK.getLastPathSegment()), "Shared APK display name");
+                    require(launcher != null && "Даты рядом".contentEquals(launcher.loadLabel(activity.getPackageManager())), "Short launcher label");
+                    require("Даты рядом — дни рождения.apk".equals(FilesProvider.APK.getLastPathSegment()), "Shared APK display name");
                     android.graphics.drawable.Drawable icon = activity.getApplicationInfo().loadIcon(activity.getPackageManager());
                     require(icon != null, "Launcher icon loads");
                 });
