@@ -660,8 +660,14 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 5) Reminders.schedule(this);
+    }
+
     @Override protected void onResume() {
         super.onResume();
+        Reminders.schedule(this);
         if (inlineSwitch != null && inlineSwitch.isChecked() != BirthdayCountdownWidget.inline(p))
             inlineSwitch.setChecked(BirthdayCountdownWidget.inline(p));
         refresh();
