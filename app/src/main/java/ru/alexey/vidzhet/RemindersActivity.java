@@ -85,7 +85,7 @@ public class RemindersActivity extends Activity {
         root.addView(txt, new LinearLayout.LayoutParams(-1, -2));
 
         // важно: чтобы напоминания точно приходили (особенно на Xiaomi, Huawei, Honor и т.п.)
-        root.addView(label("Чтобы напоминания точно приходили"));
+        root.addView(label("Надёжность напоминаний"));
         checks = new LinearLayout(this);
         checks.setOrientation(LinearLayout.VERTICAL);
         root.addView(checks);
@@ -124,50 +124,102 @@ public class RemindersActivity extends Activity {
         btns.addView(back, l1);
         btns.addView(save, l2);
         root.addView(btns);
-        setContentView(root);
+        // Compact phones and larger system fonts must still expose every setting and Save.
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(root, new android.widget.ScrollView.LayoutParams(-1, -2));
+        setContentView(scroll);
     }
 
     @Override protected void onResume() {
         super.onResume();
+        Reminders.schedule(this);
         if (checks != null) fillChecks();
     }
 
-    static String brand() { return (android.os.Build.MANUFACTURER + "").toLowerCase(); }
-    static boolean strictBrand() {
-        String b = brand();
-        return b.contains("xiaomi") || b.contains("redmi") || b.contains("poco") || b.contains("huawei")
-                || b.contains("honor") || b.contains("oppo") || b.contains("vivo") || b.contains("realme") || b.contains("oneplus");
+    static String brand() {
+        return (android.os.Build.MANUFACTURER + " " + android.os.Build.BRAND).toLowerCase(java.util.Locale.ROOT);
+    }
+
+    static String manufacturerFamily(String b) {
+        b = b.toLowerCase(java.util.Locale.ROOT);
+        if (b.contains("xiaomi") || b.contains("redmi") || b.contains("poco")) return "xiaomi";
+        if (b.contains("honor") || b.contains("huawei")) return "huawei";
+        if (b.contains("oppo") || b.contains("realme") || b.contains("oneplus")) return "oppo";
+        if (b.contains("vivo") || b.contains("iqoo")) return "vivo";
+        if (b.contains("tecno") || b.contains("infinix") || b.contains("itel")) return "transsion";
+        if (b.contains("samsung")) return "samsung";
+        return "android";
     }
 
     void fillChecks() {
         checks.removeAllViews();
-        android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
-        boolean notif = nm.areNotificationsEnabled();
-        checkRow(notif, "Уведомления разрешены", "Уведомления выключены", "Включить", () -> {
-            android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        android.app.NotificationManager nm = Reminders.channel(this);
+        boolean appEnabled = nm != null && nm.areNotificationsEnabled();
+        boolean notif = Reminders.canNotify(this);
+        checkRow(notif, "Уведомления разрешены", appEnabled ? "Канал «Дни рождения» выключен" : "Уведомления выключены",
+                "Включить", () -> {
+            android.content.Intent i = new android.content.Intent(appEnabled
+                    ? android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
+                    : android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
-            startActivity(i);
+            if (appEnabled) i.putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, Reminders.CH);
+            try { startActivity(i); } catch (RuntimeException e) { openAppSettings(); }
         });
-        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
-        boolean batt = pm.isIgnoringBatteryOptimizations(getPackageName());
-        String brand = brand();
-        boolean xiaomi = brand.contains("xiaomi") || brand.contains("redmi") || brand.contains("poco");
-        if (xiaomi) {
-            manualRow("Батарея: проверить", () -> guide("Батарея",
-                    "В следующем окне выберите «Нет ограничений» (верхняя строка). Если появится запрос Android, разрешите работу без оптимизации батареи. Если настройка уже выбрана, ничего не меняйте. Затем вернитесь назад.", this::openBattery));
-        } else {
-            checkRow(batt, "Android: без оптимизации", "Экономия батареи может усыпить", "Снять", this::openBattery);
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            checkRow(Reminders.exactAllowed(this), "Точное время разрешено", "Возможна задержка напоминания", "Разрешить", () ->
+                guide("Точное время", "Разрешите «Будильники и напоминания», чтобы Android мог доставлять уведомления в выбранное время. Без разрешения напоминания продолжают работать, но возможна задержка.", this::openExact));
         }
-        if (strictBrand()) {
-            manualRow("Автозапуск: проверить", () -> guide("Автозапуск",
-                    "Найдите «Моё время» и включите переключатель автозапуска. Если он уже включён, ничего не меняйте. Затем вернитесь назад. Если открылась страница приложения, найдите настройку автозапуска там.", this::openAutostart));
+        // The standard Android setting does not report vendor-specific background restrictions.
+        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+        boolean batt = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        checkRow(batt, "Android: без оптимизации", "Экономия батареи может усыпить", "Проверить", this::openBattery);
+
+        String family = manufacturerFamily(brand());
+        if (!"android".equals(family)) {
+            String guideText;
+            if ("xiaomi".equals(family)) {
+                guideText = "Xiaomi / Redmi / POCO: откройте информацию о приложении → Экономия батареи → Нет ограничений. Названия пунктов могут отличаться в MIUI и HyperOS.";
+            } else if ("huawei".equals(family)) {
+                guideText = "Huawei / Honor: в настройках батареи найдите «Запуск приложений». Для этого приложения разрешите автозапуск, вторичный запуск и работу в фоновом режиме, если такие переключатели есть.";
+            } else if ("samsung".equals(family)) {
+                guideText = "Samsung: Настройки → Батарея → Ограничения фонового использования. Проверьте, что приложение не находится среди спящих и глубоко спящих приложений; при необходимости добавьте его в список приложений без сна.";
+            } else if ("oppo".equals(family)) {
+                guideText = "OPPO / realme / OnePlus: в настройках приложения и батареи разрешите фоновую активность и автозапуск, если он предусмотрен. Названия отличаются между версиями оболочки.";
+            } else if ("vivo".equals(family)) {
+                guideText = "vivo / iQOO: найдите настройки фонового энергопотребления и разрешите приложению работать в фоне и запускаться автоматически.";
+            } else {
+                guideText = "TECNO / Infinix / itel: проверьте настройки экономии батареи, фоновой работы и автозапуска приложения. Пункты зависят от версии оболочки.";
+            }
+            manualRow("Фоновая работа: проверить", () -> guide("Настройки вашего телефона", guideText, this::openAppSettings));
+            if (!"samsung".equals(family)) {
+                manualRow("Автозапуск: проверить", () -> guide("Автозапуск",
+                        "Найдите приложение в списке автозапуска и разрешите его запуск, если такой пункт есть. Если открылась информация о приложении, нужная настройка может находиться в разделе батареи или безопасности.", this::openAutostart));
+            }
             TextView h = new TextView(this);
-            h.setText("Серые строки проверяются вручную: телефон не сообщает приложению точное состояние этих настроек. После проверки нажмите «Сохранить».");
+            h.setText("Серые строки проверяются вручную: Android не сообщает точное состояние настроек вашей марки.");
             h.setTextColor(0xFF9A9A9A);
             h.setTextSize(12);
             h.setPadding(dp(4), dp(4), dp(4), 0);
             checks.addView(h);
         }
+        Button test = chip("Проверить уведомление");
+        test.setTextColor(Color.WHITE);
+        test.setBackground(Ui.round(this, 0xFF3A3F47, 16));
+        test.setOnClickListener(v -> Toast.makeText(this, Reminders.postTest(this)
+                ? "Проверьте шторку уведомлений"
+                : "Отправка недоступна. Проверьте разрешения.", Toast.LENGTH_LONG).show());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(44));
+        lp.topMargin = dp(6);
+        checks.addView(test, lp);
+    }
+
+    void openExact() {
+        if (android.os.Build.VERSION.SDK_INT < 31) return;
+        try {
+            startActivity(new android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    android.net.Uri.parse("package:" + getPackageName())));
+        } catch (RuntimeException e) { openAppSettings(); }
     }
 
     void openBattery() {
@@ -219,8 +271,12 @@ public class RemindersActivity extends Activity {
     }
 
     void openAppSettings() {
-        startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                android.net.Uri.parse("package:" + getPackageName())));
+        try {
+            startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + getPackageName())));
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "Откройте настройки приложения вручную", Toast.LENGTH_LONG).show();
+        }
     }
 
     void openAutostart() {
