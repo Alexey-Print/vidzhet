@@ -147,6 +147,11 @@ public class BirthdaysActivity extends Activity {
         onResume();
     }
 
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 6) Reminders.schedule(this);
+    }
+
     @Override protected void onResume() {
         super.onResume();
         Reminders.schedule(this);
