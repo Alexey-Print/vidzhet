@@ -37,52 +37,158 @@ public class Reminders extends BroadcastReceiver {
     public static String text(Context c) { return prefs(c).getString("text", DEF_TEXT); }
     static String today() { return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Calendar.getInstance().getTime()); }
 
-    // поставить будильник на ближайшее время напоминаний; если сегодня время прошло, а мы ещё не проверяли — проверить сразу
-    public static void schedule(Context c) {
+    static final int RECOVERY_JOB = 3081;
+    static final long RETRY_MS = 30 * 60_000L;
+
+    static boolean exactAllowed(Context c) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        return am != null && (android.os.Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms());
+    }
+
+    static NotificationManager channel(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm != null) nm.createNotificationChannel(new NotificationChannel(CH, "Дни рождения", NotificationManager.IMPORTANCE_HIGH));
+        return nm;
+    }
+
+    static boolean canNotify(Context c) {
+        NotificationManager nm = channel(c);
+        if (nm == null || !nm.areNotificationsEnabled()) return false;
+        NotificationChannel ch = nm.getNotificationChannel(CH);
+        return ch != null && ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+
+    // One daily alarm and a low-frequency persisted recovery job. Independent of widget placement.
+    public static void schedule(Context c) { schedule(c, true); }
+
+    static synchronized void schedule(Context c, boolean ensureJob) {
         Calendar n = Calendar.getInstance();
         n.set(Calendar.HOUR_OF_DAY, hour(c)); n.set(Calendar.MINUTE, 0);
         n.set(Calendar.SECOND, 0); n.set(Calendar.MILLISECOND, 0);
-        boolean ranToday = today().equals(prefs(c).getString("lastRun", ""));
-        if (n.getTimeInMillis() <= System.currentTimeMillis()) {
-            if (!ranToday) { run(c); }
-            n.add(Calendar.DAY_OF_MONTH, 1);
-        }
+        long now = System.currentTimeMillis();
         PendingIntent pi = PendingIntent.getBroadcast(c, 30, new Intent(c, Reminders.class).setAction(ACT_RUN),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         AlarmManager am = c.getSystemService(AlarmManager.class);
-        if (am != null) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, n.getTimeInMillis(), pi);
+        android.app.job.JobScheduler jobs = c.getSystemService(android.app.job.JobScheduler.class);
+        if (Birthdays.load(c).isEmpty()) {
+            if (am != null) am.cancel(pi);
+            if (jobs != null) jobs.cancel(RECOVERY_JOB);
+            return;
+        }
+        if (n.getTimeInMillis() <= now) {
+            boolean complete = run(c);
+            n.add(Calendar.DAY_OF_MONTH, 1);
+            // Retry actual send errors today; blocked permissions are handled by recovery/onResume.
+            if (!complete && canNotify(c)) {
+                long retry = now + RETRY_MS;
+                Calendar end = Calendar.getInstance();
+                end.add(Calendar.DAY_OF_MONTH, 1);
+                end.set(Calendar.HOUR_OF_DAY, 0); end.set(Calendar.MINUTE, 0);
+                end.set(Calendar.SECOND, 0); end.set(Calendar.MILLISECOND, 0);
+                if (retry < end.getTimeInMillis()) n.setTimeInMillis(retry);
+            }
+        }
+        if (am != null) {
+            boolean exact = false;
+            if (exactAllowed(c)) {
+                try {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, n.getTimeInMillis(), pi);
+                    exact = true;
+                } catch (SecurityException e) { android.util.Log.w("Reminders", "Exact alarm unavailable", e); }
+            }
+            if (!exact) {
+                try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, n.getTimeInMillis(), pi); }
+                catch (RuntimeException e) { android.util.Log.w("Reminders", "Daily alarm failed; recovery job remains", e); }
+            }
+        }
+        if (ensureJob && jobs != null && jobs.getPendingJob(RECOVERY_JOB) == null) {
+            try {
+                android.app.job.JobInfo info = new android.app.job.JobInfo.Builder(RECOVERY_JOB,
+                        new android.content.ComponentName(c, ReminderRecoveryJob.class))
+                        .setPeriodic(6 * 60 * 60_000L).setPersisted(true).build();
+                if (jobs.schedule(info) != android.app.job.JobScheduler.RESULT_SUCCESS)
+                    android.util.Log.w("Reminders", "Recovery job not scheduled");
+            } catch (RuntimeException e) { android.util.Log.w("Reminders", "Recovery job failed", e); }
+        }
     }
 
     @Override public void onReceive(Context c, Intent i) {
         String a = i.getAction();
         if (ACT_SNOOZE.equals(a)) {
             String id = i.getStringExtra("id");
+            if (id == null) return;
             Calendar t = Calendar.getInstance();
             t.add(Calendar.DAY_OF_MONTH, 1);
             prefs(c).edit().putString("snooze_" + id, new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(t.getTime())).apply();
-            c.getSystemService(NotificationManager.class).cancel(i.getIntExtra("nid", 0));
-            return;
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            if (nm != null) nm.cancel(i.getIntExtra("nid", 0));
         }
-        if (ACT_RUN.equals(a)) run(c);
+        // Includes alarm, reboot, time/time-zone changes, app update and granting exact-alarm access.
         schedule(c);
     }
 
-    static void run(Context c) {
+    interface Sender { boolean send(Context c, Birthdays.B b, int d); }
+
+    static boolean run(Context c) { return run(c, Reminders::postNotification); }
+
+    static synchronized boolean run(Context c, Sender sender) {
         SharedPreferences p = prefs(c);
         String td = today();
-        p.edit().putString("lastRun", td).apply();
         Set<String> sel = days(c);
+        boolean complete = true;
         for (Birthdays.B b : Birthdays.load(c)) {
             int d = Birthdays.daysUntil(b);
             boolean snoozed = td.equals(p.getString("snooze_" + b.id, ""));
-            if (sel.contains(String.valueOf(d)) || (snoozed && d >= 0)) post(c, b, d);
+            if (sel.contains(String.valueOf(d)) || (snoozed && d >= 0)) {
+                if (!deliverOnce(c, b, d, sender)) complete = false;
+            }
+        }
+        // Legacy lastRun was written before notify; never use it to skip a person's reminder.
+        if (complete) p.edit().putString("lastRun", td).apply();
+        return complete;
+    }
+
+    static synchronized boolean deliverOnce(Context c, Birthdays.B b, int d, Sender sender) {
+        String key = "sent_" + b.id;
+        String token = today() + ":" + d;
+        SharedPreferences p = prefs(c);
+        if (token.equals(p.getString(key, ""))) return true;
+        try {
+            if (!sender.send(c, b, d)) return false;
+            // Each person is marked only after NotificationManager accepted the notification.
+            // Persist immediately so recovery after a process restart does not duplicate it.
+            p.edit().putString(key, token).commit();
+            return true;
+        } catch (RuntimeException ex) {
+            android.util.Log.w("Reminders", "Reminder delivery failed", ex);
+            return false;
         }
     }
 
-    static void post(Context c, Birthdays.B b, int d) {
-        NotificationManager nm = c.getSystemService(NotificationManager.class);
-        NotificationChannel ch = new NotificationChannel(CH, "Дни рождения", NotificationManager.IMPORTANCE_HIGH);
-        nm.createNotificationChannel(ch);
+    static boolean post(Context c, Birthdays.B b, int d) {
+        return deliverOnce(c, b, d, Reminders::postNotification);
+    }
+
+    static boolean postTest(Context c) {
+        try {
+            if (!canNotify(c)) return false;
+            NotificationManager nm = channel(c);
+            Notification n = new Notification.Builder(c, CH)
+                    .setSmallIcon(R.drawable.ic_cake_notify)
+                    .setContentTitle("Проверка уведомлений")
+                    .setContentText("Уведомления о днях рождения разрешены")
+                    .setAutoCancel(true).build();
+            nm.notify(100, n);
+            return true;
+        } catch (RuntimeException ex) {
+            android.util.Log.w("Reminders", "Test notification failed", ex);
+            return false;
+        }
+    }
+
+    static boolean postNotification(Context c, Birthdays.B b, int d) {
+        if (!canNotify(c)) return false;
+        NotificationManager nm = channel(c);
         int accent = Birthdays.theme(b.id)[1];
         int nid = 1000 + Math.abs(b.id.hashCode() % 100000);
         String name = b.name.trim();
@@ -125,7 +231,8 @@ public class Reminders extends BroadcastReceiver {
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             nb.addAction(new Notification.Action.Builder(null, "Напомнить завтра", sn).build());
         }
-        try { nm.notify(nid, nb.build()); } catch (Exception ignored) {}
+        nm.notify(nid, nb.build());
+        return true;
     }
 
     // круглое фото с цветным кольцом для уведомления
