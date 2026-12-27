@@ -28,6 +28,79 @@ public class CompatSmoke extends Instrumentation {
         }
         return null;
     }
+    void checkReminderReliability(Context c) {
+        java.util.List<Birthdays.B> previous = Birthdays.load(c);
+        SharedPreferences rp = Reminders.prefs(c);
+        java.util.Set<String> oldDays = Reminders.days(c);
+        String oldRun = rp.getString("lastRun", null);
+        Birthdays.B first = new Birthdays.B();
+        Birthdays.B second = new Birthdays.B();
+        Calendar today = Calendar.getInstance();
+        first.id = "smoke-reminder-first"; first.name = "Проверка 1";
+        second.id = "smoke-reminder-second"; second.name = "Проверка 2";
+        first.day = second.day = today.get(Calendar.DAY_OF_MONTH);
+        first.month = second.month = today.get(Calendar.MONTH) + 1;
+        android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
+        try {
+            Birthdays.save(c, java.util.Arrays.asList(first, second));
+            rp.edit().putStringSet("days", Collections.singleton("0"))
+                    .putString("lastRun", Reminders.today())
+                    .remove("sent_" + first.id).remove("sent_" + second.id).commit();
+            final int[] attempts = {0, 0};
+            require(!Reminders.run(c, (ctx, person, d) -> {
+                if (person.id.equals(first.id)) { attempts[0]++; return false; }
+                attempts[1]++; return true;
+            }), "Failed notification is not completed");
+            require(attempts[0] == 1 && attempts[1] == 1, "Existing legacy lastRun does not hide missed reminders");
+            require(!rp.contains("sent_" + first.id) && rp.contains("sent_" + second.id), "Mark only accepted notification");
+            require(Reminders.run(c, (ctx, person, d) -> {
+                if (person.id.equals(first.id)) attempts[0]++; else attempts[1]++;
+                return true;
+            }), "Retry recovers failed reminder");
+            require(attempts[0] == 2 && attempts[1] == 1, "Already delivered person is not repeated");
+            require(Reminders.run(c, (ctx, person, d) -> { throw new AssertionError("Duplicate notification"); }), "Recovery is idempotent");
+            rp.edit().remove("sent_" + first.id).remove("sent_" + second.id).commit();
+            require(Reminders.canNotify(c), "Test APK notification permission and channel");
+            require(Reminders.run(c), "Actual Birthday NotificationManager accepts both");
+            require(Reminders.postTest(c), "Actual test notification accepted");
+            android.app.job.JobScheduler jobs = c.getSystemService(android.app.job.JobScheduler.class);
+            Reminders.schedule(c);
+            android.app.job.JobInfo recovery = jobs.getPendingJob(Reminders.RECOVERY_JOB);
+            require(recovery != null && recovery.isPersisted(), "Independent persisted recovery job");
+            android.content.pm.ActivityInfo receiver;
+            try {
+                receiver = c.getPackageManager().getReceiverInfo(new android.content.ComponentName(c, Reminders.class), 0);
+            } catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new AssertionError(e); }
+            require(receiver != null && !receiver.exported, "Independent private reminder receiver");
+            require("xiaomi".equals(RemindersActivity.manufacturerFamily("Xiaomi POCO")), "Xiaomi family");
+            require("huawei".equals(RemindersActivity.manufacturerFamily("HONOR")), "Honor Huawei family");
+            require("oppo".equals(RemindersActivity.manufacturerFamily("realme")), "realme family");
+            require("vivo".equals(RemindersActivity.manufacturerFamily("iQOO")), "vivo family");
+            require("transsion".equals(RemindersActivity.manufacturerFamily("Infinix")), "Infinix family");
+            require("samsung".equals(RemindersActivity.manufacturerFamily("Samsung")), "Samsung family");
+            require("android".equals(RemindersActivity.manufacturerFamily("Google")), "Other Android fallback");
+            // Give the notification service a moment to process the binder transaction.
+            java.util.Set<Integer> active = new java.util.HashSet<>();
+            int firstId = 1000 + Math.abs(first.id.hashCode() % 100000);
+            int secondId = 1000 + Math.abs(second.id.hashCode() % 100000);
+            for (int i = 0; i < 20; i++) {
+                for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) active.add(n.getId());
+                if (active.containsAll(java.util.Arrays.asList(100, firstId, secondId))) break;
+                android.os.SystemClock.sleep(100);
+            }
+            require(active.containsAll(java.util.Arrays.asList(100, firstId, secondId)), "Real test and birthday notifications appear in system");
+        } finally {
+            nm.cancel(100);
+            nm.cancel(1000 + Math.abs(first.id.hashCode() % 100000));
+            nm.cancel(1000 + Math.abs(second.id.hashCode() % 100000));
+            Birthdays.save(c, previous);
+            SharedPreferences.Editor restore = rp.edit().putStringSet("days", oldDays)
+                    .remove("sent_" + first.id).remove("sent_" + second.id);
+            if (oldRun == null) restore.remove("lastRun"); else restore.putString("lastRun", oldRun);
+            restore.commit();
+        }
+    }
+
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
@@ -187,6 +260,28 @@ public class CompatSmoke extends Instrumentation {
                 p.edit().putInt("calendarSize",100).putInt("clockSize",100).putInt("widgetMode",0).commit();
                 require(Updater.current(c)>0, "Version detection");
             });
+            runOnMainSync(() -> checkReminderReliability(c));
+            Activity reminderUi = startActivitySync(new android.content.Intent(c, RemindersActivity.class)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+            try {
+                waitForIdleSync();
+                runOnMainSync(() -> {
+                    View root = reminderUi.findViewById(android.R.id.content);
+                    require(findHeader(root, "Проверить уведомление") != null, "Test notification button visible in screen hierarchy");
+                    require(findHeader(root, "Сохранить") != null, "Reminder settings can be saved");
+                    View child = ((android.view.ViewGroup)root).getChildAt(0);
+                    require(child instanceof android.widget.ScrollView, "Settings scroll on small screens");
+                    ((android.widget.ScrollView)child).fullScroll(View.FOCUS_DOWN);
+                });
+                waitForIdleSync();
+                android.graphics.Bitmap screenshot = getUiAutomation().takeScreenshot();
+                if (screenshot != null) {
+                    try (java.io.FileOutputStream out = c.openFileOutput("reminders-settings.png", Context.MODE_PRIVATE)) {
+                        screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+                    }
+                    screenshot.recycle();
+                }
+            } finally { runOnMainSync(reminderUi::finish); }
             android.content.Intent intent = new android.content.Intent(getTargetContext(), SettingsActivity.class);
             intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
             Activity activity = startActivitySync(intent);
@@ -265,7 +360,7 @@ public class CompatSmoke extends Instrumentation {
                     }
                 }
             }
-            result.putString("stream", "PASS: widget modes, countdown, saved birthday and version check; all sections collapsed, open and close; launcher icon loads; compact hosts and large fonts; home button present; no alarm button; widget label; analog opens settings; background hugs content");
+            result.putString("stream", "PASS: widget modes, countdown, saved birthday and version check; all sections collapsed, open and close; launcher icon loads; compact hosts and large fonts; home button present; no alarm button; widget label; analog opens settings; background hugs content; reminder retry prevents duplicates; real test notification; persistent recovery; manufacturer families");
             finish(Activity.RESULT_OK, result);
         } catch(Throwable t) {
             result.putString("stream", "FAIL: "+android.util.Log.getStackTraceString(t));
