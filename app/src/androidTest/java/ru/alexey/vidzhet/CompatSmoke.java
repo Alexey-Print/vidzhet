@@ -306,7 +306,13 @@ public class CompatSmoke extends Instrumentation {
                         provider = activity.getPackageManager().getReceiverInfo(
                             new android.content.ComponentName(activity, ClockWidget.class), 0);
                     } catch (android.content.pm.PackageManager.NameNotFoundException e) { throw new RuntimeException(e); }
-                    require("Моё время".contentEquals(provider.loadLabel(activity.getPackageManager())), "Updated widget label");
+                    require("Дни рождения — календарь".contentEquals(provider.loadLabel(activity.getPackageManager())), "Updated widget label");
+                    require("Дни рождения — календарь".contentEquals(activity.getApplicationInfo().loadLabel(activity.getPackageManager())), "Full system application label");
+                    android.content.Intent launcherIntent = new android.content.Intent(android.content.Intent.ACTION_MAIN)
+                            .addCategory(android.content.Intent.CATEGORY_LAUNCHER).setPackage(activity.getPackageName());
+                    android.content.pm.ResolveInfo launcher = activity.getPackageManager().resolveActivity(launcherIntent, 0);
+                    require(launcher != null && "Дни рождения".contentEquals(launcher.loadLabel(activity.getPackageManager())), "Short launcher label");
+                    require("Дни рождения — календарь.apk".equals(FilesProvider.APK.getLastPathSegment()), "Shared APK display name");
                     android.graphics.drawable.Drawable icon = activity.getApplicationInfo().loadIcon(activity.getPackageManager());
                     require(icon != null, "Launcher icon loads");
                 });
@@ -360,7 +366,7 @@ public class CompatSmoke extends Instrumentation {
                     }
                 }
             }
-            result.putString("stream", "PASS: widget modes, countdown, saved birthday and version check; all sections collapsed, open and close; launcher icon loads; compact hosts and large fonts; home button present; no alarm button; widget label; analog opens settings; background hugs content; reminder retry prevents duplicates; real test notification; persistent recovery; manufacturer families");
+            result.putString("stream", "PASS: widget modes, countdown, saved birthday and version check; all sections collapsed, open and close; launcher icon loads; compact hosts and large fonts; home button present; no alarm button; widget label; analog opens settings; background hugs content; reminder retry prevents duplicates; real test notification; persistent recovery; manufacturer families; full system label and short launcher label");
             finish(Activity.RESULT_OK, result);
         } catch(Throwable t) {
             result.putString("stream", "FAIL: "+android.util.Log.getStackTraceString(t));
